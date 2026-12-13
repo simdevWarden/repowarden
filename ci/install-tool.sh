@@ -135,7 +135,17 @@ fi
 
 mkdir -p "$BIN" "$tmp/out"
 if [ "$ext" = zip ]; then
-    unzip -q -o "$tmp/$asset" -d "$tmp/out"
+    # unzip manque dans le Git Bash des runners Windows : repli sur le module zipfile de Python
+    if command -v unzip >/dev/null 2>&1; then
+        unzip -q -o "$tmp/$asset" -d "$tmp/out"
+    elif command -v python3 >/dev/null 2>&1 && python3 -c 'import zipfile' 2>/dev/null; then
+        python3 -m zipfile -e "$tmp/$asset" "$tmp/out"
+    elif command -v python >/dev/null 2>&1; then
+        python -m zipfile -e "$tmp/$asset" "$tmp/out"
+    else
+        echo "install-tool : ni unzip ni python pour extraire $asset" >&2
+        exit 1
+    fi
 else
     tar -xzf "$tmp/$asset" -C "$tmp/out"
 fi
