@@ -140,3 +140,34 @@ fusion_retrait() {
     run tests_declares_r "$REPOWARDEN_BASE"
     [ "$status" -ne 0 ]
 }
+
+# #614 : PR de livraison develop → main. Sur un événement pull_request, HEAD est le commit de fusion synthétique
+# (refs/pull/N/merge) : première parente = la base, non relié à une PR. La déclaration est dans la description
+# d'une PR squashée sur develop, absente de son message de commit.
+livraison_simulee() {
+    git switch -q -c develop
+    printf '@test "a" {\n  true\n}\n' >extra.bats
+    git commit -q --no-verify -am "test: retire b (squash de la PR 972)"
+    echo 972 >"$BATS_TEST_TMPDIR/pr/commit-$(git rev-parse HEAD)"
+    printf '%s\n' $'Remplacé par un test Go.\n\nTests retirés : remplacé par enable_test.go' >"$BATS_TEST_TMPDIR/pr/body-972"
+    git switch -q main
+    git merge -q --no-ff --no-verify -m "Merge synthétique de la PR de livraison" develop
+}
+
+@test "tests declares : PR de livraison, declaration lue dans la PR fusionnee sur develop (#614)" {
+    faux_gh
+    livraison_simulee
+    source "$BATS_TEST_DIRNAME/../hooks/lib/tests-declares.sh"
+    run tests_declares_r "$REPOWARDEN_BASE"
+    [ "$status" -eq 0 ]
+    grep -q "pulls/972" "$BATS_TEST_TMPDIR/pr/appels"
+}
+
+@test "tests declares : PR de livraison sans declaration nulle part : echec (#614)" {
+    faux_gh
+    livraison_simulee
+    printf '%s\n' 'Remplacé par un test Go.' >"$BATS_TEST_TMPDIR/pr/body-972"
+    source "$BATS_TEST_DIRNAME/../hooks/lib/tests-declares.sh"
+    run tests_declares_r "$REPOWARDEN_BASE"
+    [ "$status" -ne 0 ]
+}
