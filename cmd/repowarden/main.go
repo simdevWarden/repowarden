@@ -11,6 +11,8 @@ import (
 	"os/exec"
 	"path/filepath"
 
+	"github.com/simdevWarden/repowarden/internal/app"
+	"github.com/simdevWarden/repowarden/internal/commands"
 	"github.com/simdevWarden/repowarden/internal/compat"
 	"github.com/simdevWarden/repowarden/internal/pkgroot"
 	"github.com/simdevWarden/repowarden/internal/version"
@@ -21,7 +23,7 @@ func main() {
 }
 
 func run(args []string) int {
-	compat.Env(os.Environ(), os.LookupEnv, os.Setenv)
+	oldNames := compat.Env(os.Environ(), os.LookupEnv, os.Setenv)
 	root, err := pkgroot.Find(os.Getenv, os.Executable)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "✖", err)
@@ -33,6 +35,19 @@ func run(args []string) int {
 			fmt.Println(version.Of(root))
 			return 0
 		}
+	}
+	if f := commands.Lookup(args); f != nil {
+		dir, _ := os.Getwd()
+		st, _ := os.Stderr.Stat()
+		a, err := app.New(app.Options{
+			Root: root, Dir: dir, Getenv: os.Getenv, Out: os.Stdout, Err: os.Stderr,
+			StderrIsTTY: st != nil && st.Mode()&os.ModeCharDevice != 0, OldEnvNames: oldNames,
+		})
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "✖", err)
+			return 1
+		}
+		return f(a)
 	}
 	return delegate(root, args)
 }

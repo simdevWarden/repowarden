@@ -4,7 +4,8 @@
 load helpers
 bats_require_minimum_version 1.5.0
 
-RW="$BATS_TEST_DIRNAME/../bin/repowarden"
+# Point d'entrée testé : binaire Go (REPOWARDEN_TEST_BIN, CI), sinon le script bash
+RW="${REPOWARDEN_TEST_BIN:-$BATS_TEST_DIRNAME/../bin/repowarden}"
 
 setup() {
     setup_repo
