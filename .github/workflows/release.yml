@@ -123,6 +123,7 @@ jobs:
       id-token: write
     with:
       tag: ${{ needs.release.outputs.tag_name }}
+      go-binaries: true
     secrets:
       npm-token: ${{ secrets.NPM_TOKEN }}
 
@@ -138,6 +139,7 @@ jobs:
     with:
       tag: ${{ needs.preversion.outputs.prerelease_tag }}
       dist-tag: next
+      go-binaries: true
 
   # Tickets en préprod dès la préversion publiée (commentaire), sans attendre
   # l'approbation : done et fermeture restent au job tickets (#510)
