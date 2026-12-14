@@ -13,7 +13,14 @@ tests_prs_fusionnees_r() {
     REPLY=""
     command -v gh >/dev/null 2>&1 || return 0
     [ -n "${GITHUB_TOKEN:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || return 0
-    local sha n appels=0 vus=" " corps texte=""
+    local sha n appels=0 vus=" " corps texte="" tete=HEAD
+    # HEAD commit de fusion (#614) : refs/pull/N/merge d'un événement pull_request, ou fusion d'une PR de
+    # livraison sur la branche principale. Sa première parente est la base : la plage --first-parent ne
+    # contiendrait que lui, relié à aucune PR (synthétique). On suit la seconde parente (tête de la PR) ; le
+    # commit de fusion reste interrogé en premier.
+    if git rev-parse -q --verify "HEAD^2" >/dev/null 2>&1; then
+        tete="HEAD^2"
+    fi
     while IFS= read -r sha; do
         [ -n "$sha" ] || continue
         [ "$appels" -lt 50 ] || break
@@ -32,7 +39,10 @@ tests_prs_fusionnees_r() {
                 return 0
             fi
         done < <(GH_TOKEN="$GITHUB_TOKEN" gh api "repos/$GITHUB_REPOSITORY/commits/$sha/pulls" --jq '.[].number' 2>/dev/null || true)
-    done < <(git rev-list --first-parent "$1..HEAD")
+    done < <(
+        [ "$tete" = HEAD ] || git rev-parse HEAD
+        git rev-list --first-parent "$1..$tete"
+    )
     REPLY="$texte"
 }
 
