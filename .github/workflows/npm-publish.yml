@@ -47,6 +47,12 @@ on:
       node-version:
         type: string
         default: "24"
+      go-binaries:
+        description: >-
+          Construire les binaires Go du paquet (go run ./tools/dist, dossier dist/) avant la publication : paquet
+          qui embarque un binaire par plateforme (repowarden lui-même, ticket #627).
+        type: boolean
+        default: false
     secrets:
       npm-token:
         description: >-
@@ -85,6 +91,14 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ inputs.node-version }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: inputs.go-binaries
+        with:
+          go-version-file: ${{ inputs.directory }}/go.mod
+          cache: false # publication : rien de réutilisé d'un autre run
+      - name: Binaires Go
+        if: inputs.go-binaries
+        run: go run ./tools/dist
       - name: Publier
         env:
           DIST_TAG: ${{ inputs.dist-tag }}

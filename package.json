@@ -19,11 +19,12 @@
   "license": "GPL-3.0-only",
   "author": "SimBienvenueHoulBoumi (https://github.com/SimBienvenueHoulBoumi)",
   "bin": {
-    "repowarden": "bin/repowarden",
+    "repowarden": "bin/repowarden.js",
     "repogarde": "bin/repogarde"
   },
   "files": [
     "bin/",
+    "dist/",
     "ci/tickets.sh",
     "ci/tickets/",
     "hooks/",

@@ -1,0 +1,2 @@
+# Binaires Go construits avant la publication npm (go run ./tools/dist)
+/dist/

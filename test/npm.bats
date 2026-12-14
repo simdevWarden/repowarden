@@ -58,7 +58,7 @@ setup() {
     require npm
     run bash -c "cd '$PKG' && npm pack --dry-run --json 2>/dev/null"
     [ "$status" -eq 0 ]
-    for f in bin/repowarden bin/commit install.sh hooks/lib/common.sh hooks/pre-commit; do
+    for f in bin/repowarden bin/repowarden.js bin/commit install.sh hooks/lib/common.sh hooks/pre-commit; do
         [[ "$output" == *"\"$f\""* ]] || false
     done
     # Rien d'inutile sur une machine : tests, scripts de CI (accès réseau), modèles ;
@@ -69,7 +69,8 @@ setup() {
     for f in hooks/agents/skill-repowarden.fr.md hooks/agents/skill-repowarden.en.md; do
         [[ "$output" == *"\"$f\""* ]] || false
     done
-    for d in test/ ci/check.sh ci/version.sh templates/; do
+    # Sources Go : seuls les binaires construits (dist/) sont publiés
+    for d in test/ ci/check.sh ci/version.sh templates/ cmd/ internal/ tools/ go.mod; do
         [[ "$output" != *"\"$d"* ]] || false
     done
 }
