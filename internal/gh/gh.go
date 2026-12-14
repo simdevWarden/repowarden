@@ -28,7 +28,7 @@ func (r *Runner) LoggedIn() bool {
 	if err != nil {
 		return false
 	}
-	return exec.Command(p, "auth", "status").Run() == nil
+	return command(p, "auth", "status").Run() == nil
 }
 
 // Run lance gh, sorties transmises ; renvoie son code de retour (1 si gh n'a pas pu être lancé).
@@ -37,7 +37,7 @@ func (r *Runner) Run(args ...string) int {
 	if err != nil {
 		return 1
 	}
-	cmd := exec.Command(p, args...)
+	cmd := command(p, args...)
 	cmd.Stdout, cmd.Stderr = r.Out, r.Err
 	return code(cmd.Run())
 }
@@ -49,7 +49,7 @@ func (r *Runner) Output(args ...string) (string, int) {
 		return "", 1
 	}
 	var out bytes.Buffer
-	cmd := exec.Command(p, args...)
+	cmd := command(p, args...)
 	cmd.Stdout, cmd.Stderr = &out, r.Err
 	rc := code(cmd.Run()) // avant out.String() : les opérandes de return sont évalués de gauche à droite
 	return out.String(), rc
@@ -59,7 +59,7 @@ func (r *Runner) path() (string, error) {
 	if r.Bin != "" {
 		return r.Bin, nil
 	}
-	return exec.LookPath("gh")
+	return lookPath("gh")
 }
 
 func code(err error) int {
