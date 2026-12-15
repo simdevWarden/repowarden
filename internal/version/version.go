@@ -85,3 +85,23 @@ func git(root string, args ...string) (string, error) {
 	out, err := cmd.Output()
 	return strings.TrimSpace(string(out)), err
 }
+
+// Major : version majeure dont le tag flottant (vN) est publié, pour la version v (repowarden_majeure_r) : sa
+// majeure ; préversion d'une nouvelle majeure (X.0.0-next…) : X-1, vX n'existant pas encore ; 0.0.0-dev (clone sans
+// tags) ou vide : vide. REPOWARDEN_MAJEURE l'impose (tests, clone sans tags).
+func Major(v string, getenv func(string) string) string {
+	if m := getenv("REPOWARDEN_MAJEURE"); m != "" {
+		return m
+	}
+	if v == "" || v == "0.0.0-dev" {
+		return ""
+	}
+	major, _, _ := strings.Cut(v, ".")
+	major, _, _ = strings.Cut(major, "-")
+	if strings.Contains(v, ".0.0-") {
+		if n, err := strconv.Atoi(major); err == nil {
+			return strconv.Itoa(n - 1)
+		}
+	}
+	return major
+}

@@ -245,3 +245,25 @@ func (c *Client) Report(project, title string, body []byte) (int, error) {
 	_, err := c.do(http.MethodPost, p+"/issues", url.Values{"title": {title}, "description": {string(body)}})
 	return 0, err
 }
+
+// OpenMergeRequest : une MR ouverte depuis la branche source existe-t-elle ?
+func (c *Client) OpenMergeRequest(project, source string) (bool, error) {
+	var mrs []struct {
+		IID int `json:"iid"`
+	}
+	err := c.getJSON("projects/"+Enc(project)+"/merge_requests?state=opened&source_branch="+url.QueryEscape(source), &mrs)
+	return len(mrs) > 0, err
+}
+
+// CreateMergeRequest ouvre une MR vers la branche par défaut du projet, branche source supprimée à la fusion.
+func (c *Client) CreateMergeRequest(project, source, title, description string) error {
+	p, err := c.Project(project)
+	if err != nil {
+		return err
+	}
+	_, err = c.do(http.MethodPost, "projects/"+Enc(project)+"/merge_requests", url.Values{
+		"title": {title}, "description": {description}, "source_branch": {source},
+		"target_branch": {p.DefaultBranch}, "remove_source_branch": {"true"},
+	})
+	return err
+}

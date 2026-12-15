@@ -4,7 +4,13 @@
 
 load helpers
 
-MIGRER="$BATS_TEST_DIRNAME/../bin/migrate"
+# migrer testé : binaire Go (REPOWARDEN_TEST_BIN, CI : « repowarden migrate »), sinon le script bash
+if [ -n "${REPOWARDEN_TEST_BIN:-}" ]; then
+    MIGRER=rw_migrate
+    rw_migrate() { "$REPOWARDEN_TEST_BIN" migrate "$@"; }
+else
+    MIGRER="$BATS_TEST_DIRNAME/../bin/migrate"
+fi
 
 setup() {
     setup_repo
@@ -182,6 +188,8 @@ GH
 }
 
 @test "migrer --pr sur GitLab : MR ouverte par l'API (textes encodes) ; rien si une MR est ouverte" {
+    # Version Go : son propre client HTTP, sans curl ; même cas couvert par internal/commands/migrate_test.go
+    [ -z "${REPOWARDEN_TEST_BIN:-}" ] || skip "version Go : client HTTP propre, testé en Go"
     mkdir -p "$BATS_TEST_TMPDIR/bin"
     cat >"$BATS_TEST_TMPDIR/bin/curl" <<'CURL'
 #!/usr/bin/env bash

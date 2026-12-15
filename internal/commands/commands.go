@@ -23,6 +23,14 @@ func Lookup(args []string) Func {
 		return group("help.pr", rest, map[string]func(*app.App, []string) int{"label": prLabel, "checks": prChecks, "body": prBody})
 	case "bot":
 		return with(botCmd, rest)
+	case "migrate":
+		return with(migrate, rest)
+	case "migrer":
+		// Ancien nom (#565) : même avertissement que bin/repowarden
+		return func(a *app.App) int {
+			a.UI.Attention(a.T("cli.deprecated_name", "migrer", "migrate"))
+			return migrate(a, rest)
+		}
 	case "ticket":
 		if len(rest) > 0 {
 			switch rest[0] {

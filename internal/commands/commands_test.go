@@ -2,6 +2,7 @@ package commands
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -65,6 +66,35 @@ func (f *fixture) run(args ...string) int {
 		f.t.Fatal(err)
 	}
 	return fn(a)
+}
+
+// runIn : comme run, depuis dir, installation root (scripts appelés : bin/commit…).
+func (f *fixture) runIn(dir, root string, args ...string) int {
+	f.t.Helper()
+	f.out.Reset()
+	f.err.Reset()
+	for k, v := range f.env {
+		f.t.Setenv(k, v)
+	}
+	a, err := app.New(app.Options{Root: root, Dir: dir, Getenv: os.Getenv, Out: &f.out, Err: &f.err})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return Lookup(args)(a)
+}
+
+// trans : message traduit (français).
+func (f *fixture) trans(key string, args ...string) string {
+	a, err := app.New(app.Options{Dir: f.t.TempDir(), Getenv: func(k string) string {
+		if k == "REPOWARDEN_LANG" {
+			return "fr"
+		}
+		return ""
+	}, Out: io.Discard, Err: io.Discard})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return a.T(key, args...)
 }
 
 func (f *fixture) log() string {
