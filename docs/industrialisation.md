@@ -171,6 +171,25 @@ Ensuite, *Actions → bot → Run workflow*, avec la case `dry-run` pour voir ce
 
 **Garde-fous** : la clé de l'App n'existe que dans le dépôt de pilotage, et le workflow ne tourne que depuis sa branche par défaut. L'App n'a aucune exception dans les rulesets. Une erreur sur un projet (détail de GitHub dans le rapport) n'arrête pas les autres.
 
+**Projets GitLab** (gitlab.com ou instance auto-hébergée) : le même bot, `--forge gitlab`. Même adoption
+(`.repowarden.conf`), même clé `bot`, même rapport.
+
+```bash
+export REPOWARDEN_GITLAB_HOST=gitlab.exemple.org      # défaut : gitlab.com
+export REPOWARDEN_GITLAB_TOKEN=…                      # portée api, Maintainer des projets tenus
+repowarden bot --forge gitlab [--group equipe] [--dry-run] --rapport rapport.md
+REPOWARDEN_BOT_REPORT_PROJECT=equipe/pilotage repowarden bot report --forge gitlab rapport.md
+```
+
+- Projets : ceux du groupe `--group` (sous-groupes compris), sinon ceux où le jeton est Maintainer ; archivés et
+  projets vides exclus.
+- Protection (mode `auto`) : branche par défaut protégée (push : mainteneurs ; fusion : développeurs ; jamais de
+  push forcé) ; fusion seulement avec un pipeline réussi et toutes les discussions résolues ; branche source
+  supprimée après la fusion. Une protection différente est remplacée.
+- Migration : MR ouverte par `repowarden migrate --pr` (rien si une MR de migration est ouverte).
+- Le jeton n'est jamais écrit dans les clones ni affiché : git le lit dans l'environnement.
+- Les règles de push (regex de branche et de message) sont réservées à GitLab Premium : non gérées.
+
 ### GitLab
 
 - *Settings → Repository → Protected branches* : `main` → *Allowed to push: No one*, *Allowed to merge: Developers*

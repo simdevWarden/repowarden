@@ -181,6 +181,47 @@ GH
     [ "$(git branch --show-current)" = main ]
 }
 
+@test "migrer --pr sur GitLab : MR ouverte par l'API (textes encodes) ; rien si une MR est ouverte" {
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    cat >"$BATS_TEST_TMPDIR/bin/curl" <<'CURL'
+#!/usr/bin/env bash
+verbe=GET url="" donnees=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -X) verbe="$2"; shift ;;
+        -H) shift ;;
+        -d | --data-urlencode) donnees="$donnees|$2"; shift ;;
+        https://*) url="$1" ;;
+    esac
+    shift
+done
+echo "$verbe ${url#https://gl.test/api/v4/}$donnees" >>"$CURL_LOG"
+case "$verbe ${url#https://gl.test/api/v4/}" in
+    "GET projects/"*"/merge_requests?state=opened&source_branch=chore%2Fmigration-repowarden-v4")
+        if [ -n "${MR_OPEN:-}" ]; then echo '[{"iid": 3}]'; else echo '[]'; fi ;;
+    *) echo '{"default_branch": "main"}' ;;
+esac
+CURL
+    chmod +x "$BATS_TEST_TMPDIR/bin/curl"
+    export PATH="$BATS_TEST_TMPDIR/bin:$PATH" CURL_LOG="$BATS_TEST_TMPDIR/curl.log"
+    export REPOWARDEN_FORGE=gitlab REPOWARDEN_GITLAB_HOST=gl.test REPOWARDEN_GITLAB_TOKEN=glpat-test
+    git -c core.hooksPath=/dev/null push -q -u origin main
+    run "$MIGRER" --pr
+    [ "$status" -eq 0 ]
+    [ "$(git branch --show-current)" = chore/migration-repowarden-v4 ]
+    git ls-remote --exit-code origin refs/heads/chore/migration-repowarden-v4 >/dev/null
+    grep -q "^POST projects/.*/merge_requests|title=chore(migration): passage de repogarde à repowarden v4|description=" "$CURL_LOG"
+    grep -q "|source_branch=chore/migration-repowarden-v4|target_branch=main|remove_source_branch=true$" "$CURL_LOG"
+    [[ "$output" == *"PR de migration ouverte"* ]] || false
+    # MR déjà ouverte : rien
+    git switch -q main
+    : >"$CURL_LOG"
+    MR_OPEN=1 run "$MIGRER" --pr
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"déjà ouverte"* ]] || false
+    ! grep -q "^POST" "$CURL_LOG"
+}
+
 @test "migrer --pr : projet deja migre -> aucune branche laissee" {
     git rm -q -r .repogarde.conf .repogarde .github README.md
     git -c core.hooksPath=/dev/null commit -q -m "chore: sans repogarde"
