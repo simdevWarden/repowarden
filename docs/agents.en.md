@@ -68,6 +68,30 @@ Same options as `init` (`--claude`, `--opencode`, `--projet`, `--global`). Only 
 
 If the repowarden skill placed by `repowarden agents init` still has the marker line `<!-- repowarden:skill ... -->`, it is considered placed by repowarden and will be replaced by the template on the next `agents init`. To customize it, remove that marker line from `SKILL.md` (Claude Code or opencode, project or global). A skill without the marker is kept as is by `agents init` and `agents retirer`.
 
+## Delegating a ticket to opencode
+
+`repowarden agents delegate <n>` has opencode work on a **validated** ticket, in two steps, with no command to run by
+hand and no global approval:
+
+```bash
+repowarden ticket <n>                      # ticket branch, if not done yet
+repowarden agents delegate <n>             # the agent reads the ticket and presents its plan: nothing is changed
+repowarden agents delegate <n> --approve   # your approval: it applies the plan, then the checks run
+repowarden agents delegate <n> --status    # state; --clean removes the isolated workspace
+```
+
+- **Prerequisites**: open ticket, `validé` label, a « Conception retenue » comment from a maintainer, ticket branch on
+  `origin`. The agent's mission (`MISSION.md`) is built from the ticket and that design.
+- **Isolated workspace**: a Git worktree in `.git/repowarden/delegations/<n>/work`, on the ticket branch. Your working
+  tree is untouched; the plan, session, log and checks are kept next to it.
+- **Bounded agent**: versioned template `hooks/agents/opencode-delegate.md`. Everything is denied except reading,
+  editing inside the isolated workspace, read-only Git commands and the project's commands (`delegateCommands` in
+  `.repowarden.conf`); `git commit`, `git push`, branch changes, `gh` and `rm -rf` always stay denied.
+- **Approval**: without `--approve`, nothing is changed. The checks (`delegateVerify`) are run by repowarden, not by
+  the agent, and their output is kept.
+- **Afterwards**: review (`git -C .git/repowarden/delegations/<n>/work diff`), then `repowarden cc` in the isolated
+  workspace, push and PR, as for work done by hand.
+
 ## Checker: `repowarden guard`
 
 One checker for all tools: it reads the action on standard input (JSON) and answers with its exit code.

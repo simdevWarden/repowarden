@@ -8,3 +8,8 @@ import "embed"
 //
 //go:embed hooks/lib/i18n/fr.sh hooks/lib/i18n/en.sh
 var Catalogs embed.FS
+
+// AgentTemplates : modèles d'agents versionnés (hooks/agents), dont celui des délégations à opencode.
+//
+//go:embed hooks/agents/opencode-delegate.md
+var AgentTemplates embed.FS
