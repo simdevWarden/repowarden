@@ -63,7 +63,7 @@ func TestDetect(t *testing.T) {
 	}
 }
 
-func TestGitLabHoteRefuse(t *testing.T) {
+func TestGitLabRejectsHost(t *testing.T) {
 	env := func(k string) string { return map[string]string{"REPOWARDEN_GITLAB_TOKEN": "x"}[k] }
 	for _, h := range []string{"evil.exemple/chemin", "user@evil", "https://evil", "evil exemple", ""} {
 		if (Forge{Name: "gitlab", Host: h}).GitLab(env) != nil {

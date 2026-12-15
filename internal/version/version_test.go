@@ -16,7 +16,7 @@ func runGit(t *testing.T, dir string, args ...string) {
 	}
 }
 
-func TestPaquetNpm(t *testing.T) {
+func TestNpmPackage(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"name":"repowarden","version":"4.18.4"}`), 0o600); err != nil {
 		t.Fatal(err)

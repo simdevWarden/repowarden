@@ -7,7 +7,7 @@ import (
 
 func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
 
-func TestSansCouleurHorsTerminal(t *testing.T) {
+func TestNoColorOutsideTerminal(t *testing.T) {
 	var out, errw bytes.Buffer
 	u := New(&out, &errw, env(nil), false)
 	u.Ok("fait")
@@ -24,7 +24,7 @@ func TestSansCouleurHorsTerminal(t *testing.T) {
 	}
 }
 
-func TestCouleurs(t *testing.T) {
+func TestColors(t *testing.T) {
 	var out bytes.Buffer
 	New(&out, &out, env(map[string]string{"FORCE_COLOR": "1"}), false).Ok("x")
 	if out.String() != "\033[32m✔\033[0m x\n" {

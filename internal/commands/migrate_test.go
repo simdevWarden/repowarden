@@ -118,7 +118,7 @@ func TestMigrateMRGitLab(t *testing.T) {
 }
 
 // Un workflow remplacé par un lien symbolique n'est ni lu ni réécrit : rien n'est écrit hors du dépôt.
-func TestMigrateIgnoreLiensSymboliques(t *testing.T) {
+func TestMigrateIgnoresSymlinks(t *testing.T) {
 	f := newFixture(t)
 	outside := filepath.Join(t.TempDir(), "hors-depot.yml")
 	original := "uses: SimBienvenueHoulBoumi/repogarde@v3\n"

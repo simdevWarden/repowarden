@@ -30,16 +30,16 @@ func newFixture(t *testing.T) *fixture {
 	gh := `#!/bin/sh
 echo "$*" >>"` + f.dir + `/log"
 case "$*" in
-    "auth status") [ -z "$GH_DECONNECTE" ] ;;
+    "auth status") [ -z "$GH_LOGGED_OUT" ] ;;
     "repo view "*) echo o/r ;;
     "pr checks "*) printf "$GH_CHECKS" ;;
-    "run list --repo o/r --limit 1 --json databaseId,conclusion "*) printf "$GH_ECHEC" ;;
-    "run list --repo o/r --workflow "*) printf "$GH_DERNIER" ;;
+    "run list --repo o/r --limit 1 --json databaseId,conclusion "*) printf "$GH_FAILED_RUN" ;;
+    "run list --repo o/r --workflow "*) printf "$GH_LAST_RUN" ;;
     "pr edit 99 "*) echo "PR introuvable" >&2; exit 4 ;;
     "pr view 404 "*) echo "introuvable" >&2; exit 1 ;;
-    "pr view "*" --json state,title,headRefName "*) printf "%s\nTitre de la PR\nfeat/12-x\n" "${GH_ETAT:-OPEN}" ;;
-    "pr view "*" --json body "*) printf "%s" "$GH_ANCIEN" ;;
-    "pr edit "*" --body-file "*) cp "$5" "$(dirname "$0")/corps" ; echo "url de la PR" ;;
+    "pr view "*" --json state,title,headRefName "*) printf "%s\nTitre de la PR\nfeat/12-x\n" "${GH_STATE:-OPEN}" ;;
+    "pr view "*" --json body "*) printf "%s" "$GH_OLD_BODY" ;;
+    "pr edit "*" --body-file "*) cp "$5" "$(dirname "$0")/body" ; echo "url de la PR" ;;
 esac
 `
 	if err := os.WriteFile(filepath.Join(f.dir, "gh"), []byte(gh), 0o700); err != nil {
@@ -102,7 +102,7 @@ func (f *fixture) log() string {
 	return string(data)
 }
 
-func TestLookupNonPortees(t *testing.T) {
+func TestLookupNotPorted(t *testing.T) {
 	for _, args := range [][]string{nil, {"ticket"}, {"ticket", "12"}, {"ticket", "new", "x"}, {"status"}} {
 		if Lookup(args) != nil {
 			t.Errorf("%v : devrait être confiée à bash", args)
@@ -110,7 +110,7 @@ func TestLookupNonPortees(t *testing.T) {
 	}
 }
 
-func TestAideEtSousCommandes(t *testing.T) {
+func TestHelpAndSubcommands(t *testing.T) {
 	f := newFixture(t)
 	for _, args := range [][]string{{"run"}, {"run", "--help"}, {"pr", "help"}, {"run", "list", "--help"}, {"pr", "checks", "-h"}, {"ticket", "comment", "--help"}} {
 		if code := f.run(args...); code != 0 || !strings.Contains(f.out.String(), "Usage") || f.log() != "" {
@@ -156,11 +156,11 @@ func TestRunRerun(t *testing.T) {
 	if code := f.run("run", "rerun", "--failed"); code != 1 || !strings.Contains(f.err.String(), "échoué") {
 		t.Errorf("aucun échec : %d %q", code, f.err.String())
 	}
-	f.env["GH_ECHEC"] = "123\n"
+	f.env["GH_FAILED_RUN"] = "123\n"
 	if code := f.run("run", "rerun", "--failed"); code != 0 || !strings.HasSuffix(f.log(), "run rerun 123\n") {
 		t.Errorf("relance du dernier échec : %d %q", code, f.log())
 	}
-	f.env["GH_DERNIER"] = "77\n"
+	f.env["GH_LAST_RUN"] = "77\n"
 	if code := f.run("run", "rerun", "--workflow", "CI"); code != 0 || !strings.HasSuffix(f.log(), "run rerun 77\n") {
 		t.Errorf("--workflow : %d %q", code, f.log())
 	}
@@ -200,7 +200,7 @@ func TestPrChecks(t *testing.T) {
 	}
 }
 
-func TestLabelsEtCommentaire(t *testing.T) {
+func TestLabelsAndComment(t *testing.T) {
 	f := newFixture(t)
 	if code := f.run("pr", "label", "12", "urgent"); code != 0 || f.log() != "pr edit 12 --add-label urgent\n" {
 		t.Errorf("ajout : %d %q", code, f.log())
@@ -214,10 +214,10 @@ func TestLabelsEtCommentaire(t *testing.T) {
 	if code := f.run("ticket", "label", "5", "validé"); code != 0 || f.log() != "auth status\nissue edit 5 --add-label validé\n" {
 		t.Errorf("ticket label : %d %q", code, f.log())
 	}
-	if code := f.run("ticket", "comment", "5", "texte \"cité\" $HOME"); code != 0 || !strings.HasSuffix(f.log(), "issue comment 5 --body texte \"cité\" $HOME\n") {
+	if code := f.run("ticket", "comment", "5", "text \"cité\" $HOME"); code != 0 || !strings.HasSuffix(f.log(), "issue comment 5 --body text \"cité\" $HOME\n") {
 		t.Errorf("commentaire : %d %q", code, f.log())
 	}
-	f.env["GH_DECONNECTE"] = "1"
+	f.env["GH_LOGGED_OUT"] = "1"
 	if code := f.run("ticket-comment", "5", "x"); code != 1 || !strings.Contains(f.err.String(), "gh auth login") || strings.Contains(f.log(), "issue") {
 		t.Errorf("gh déconnecté : %d %q %q", code, f.err.String(), f.log())
 	}
@@ -229,7 +229,7 @@ func TestLabelsEtCommentaire(t *testing.T) {
 
 func TestPrBody(t *testing.T) {
 	f := newFixture(t)
-	corps := func() string { data, _ := os.ReadFile(filepath.Join(f.dir, "corps")); return string(data) }
+	body := func() string { data, _ := os.ReadFile(filepath.Join(f.dir, "body")); return string(data) }
 	// Refus sans gh ni réseau
 	for _, c := range []struct {
 		args []string
@@ -246,32 +246,32 @@ func TestPrBody(t *testing.T) {
 		}
 	}
 	if code := f.run("pr", "body", "12", "--text", "  \n "); code != 1 || !strings.Contains(f.err.String(), "vide") {
-		t.Errorf("texte vide : %d %q", code, f.err.String())
+		t.Errorf("text vide : %d %q", code, f.err.String())
 	}
-	// Ligne Ticket reprise de l'ancienne description, texte transmis octet pour octet
-	f.env["GH_ANCIEN"] = "ancien\r\nTicket : #12\r\n"
-	texte := "Nouveau \"cité\" $HOME\nsans fin de ligne"
-	if code := f.run("pr", "body", "#12", "--text", texte); code != 0 {
+	// Ligne Ticket reprise de l'ancienne description, text transmis octet pour octet
+	f.env["GH_OLD_BODY"] = "ancien\r\nTicket : #12\r\n"
+	text := "Nouveau \"cité\" $HOME\nsans fin de ligne"
+	if code := f.run("pr", "body", "#12", "--text", text); code != 0 {
 		t.Fatalf("code %d : %s", code, f.err.String())
 	}
-	if got := corps(); got != texte+"\n\nTicket : #12\n" {
-		t.Errorf("corps %q", got)
+	if got := body(); got != text+"\n\nTicket : #12\n" {
+		t.Errorf("body %q", got)
 	}
 	if !strings.Contains(f.out.String(), "Titre de la PR") || strings.Contains(f.out.String(), "url de la PR") {
 		t.Errorf("sortie %q", f.out.String())
 	}
 	// Ligne déjà présente : rien d'ajouté, ancienne description non lue
-	_ = os.Remove(filepath.Join(f.dir, "corps"))
-	if code := f.run("pr", "body", "12", "--text", "Fait\n\nTicket : #7\n"); code != 0 || corps() != "Fait\n\nTicket : #7\n" || strings.Contains(f.log(), "--json body") {
-		t.Errorf("ligne présente : %d %q %q", code, corps(), f.log())
+	_ = os.Remove(filepath.Join(f.dir, "body"))
+	if code := f.run("pr", "body", "12", "--text", "Fait\n\nTicket : #7\n"); code != 0 || body() != "Fait\n\nTicket : #7\n" || strings.Contains(f.log(), "--json body") {
+		t.Errorf("ligne présente : %d %q %q", code, body(), f.log())
 	}
 	// --dry-run : rien d'écrit
-	_ = os.Remove(filepath.Join(f.dir, "corps"))
-	if code := f.run("pr", "body", "12", "--text", "x", "--dry-run"); code != 0 || corps() != "" || strings.Contains(f.log(), "pr edit") {
+	_ = os.Remove(filepath.Join(f.dir, "body"))
+	if code := f.run("pr", "body", "12", "--text", "x", "--dry-run"); code != 0 || body() != "" || strings.Contains(f.log(), "pr edit") {
 		t.Errorf("dry-run : %d %q", code, f.log())
 	}
 	// PR fusionnée ou introuvable : refus avant toute écriture
-	f.env["GH_ETAT"] = "MERGED"
+	f.env["GH_STATE"] = "MERGED"
 	if code := f.run("pr", "body", "12", "--text", "x"); code != 1 || !strings.Contains(f.err.String(), "MERGED") || strings.Contains(f.log(), "pr edit") {
 		t.Errorf("PR fusionnée : %d %q", code, f.err.String())
 	}

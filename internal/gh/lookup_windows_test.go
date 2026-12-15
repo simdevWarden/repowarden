@@ -9,7 +9,7 @@ import (
 )
 
 // Le premier gh du PATH l'emporte, script sans extension compris (comme bash) ; sinon un .exe plus loin.
-func TestLookPathCommeBash(t *testing.T) {
+func TestLookPathLikeBash(t *testing.T) {
 	script, exe := t.TempDir(), t.TempDir()
 	if err := os.WriteFile(filepath.Join(script, "gh"), []byte("#!/usr/bin/env bash\necho faux\n"), 0o700); err != nil {
 		t.Fatal(err)
