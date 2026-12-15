@@ -35,12 +35,36 @@ func lookPath(name string) (string, error) {
 	return "", errors.New(name + " introuvable dans PATH")
 }
 
-// command : un gh sans extension est un script, lancé par bash comme le faisait la version bash.
+// command : un gh sans extension est un script, lancé par bash comme le faisait la version bash. MSYS=noglob : lancé
+// par un programme natif, le runtime MSYS de Git pour Windows développe lui-même les motifs de fichiers des arguments,
+// et plante (0xC0000005) sur un argument comme « .[].number » (filtre --jq de gh) ; les arguments doivent arriver
+// tels quels.
 func command(path string, args ...string) *exec.Cmd {
 	if filepath.Ext(path) == "" {
 		if bash, err := exec.LookPath("bash"); err == nil {
-			return exec.Command(bash, append([]string{path}, args...)...)
+			cmd := exec.Command(bash, append([]string{path}, args...)...)
+			cmd.Env = noGlobEnv(os.Environ())
+			return cmd
 		}
 	}
 	return exec.Command(path, args...)
+}
+
+// noGlobEnv ajoute noglob aux options MSYS de l'environnement (sans retirer celles déjà posées).
+func noGlobEnv(env []string) []string {
+	out := make([]string, 0, len(env)+1)
+	found := false
+	for _, kv := range env {
+		if name, val, ok := strings.Cut(kv, "="); ok && strings.EqualFold(name, "MSYS") {
+			found = true
+			if !strings.Contains(" "+val+" ", " noglob ") {
+				kv = name + "=" + strings.TrimSpace(val+" noglob")
+			}
+		}
+		out = append(out, kv)
+	}
+	if !found {
+		out = append(out, "MSYS=noglob")
+	}
+	return out
 }
