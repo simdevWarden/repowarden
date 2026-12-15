@@ -67,7 +67,8 @@ func TestScriptReceivesArgs(t *testing.T) {
 
 func TestCommandLine(t *testing.T) {
 	got := commandLine([]string{`C:\Git\bash.exe`, `C:\t\gh`, "--jq", ".[].number", "a b", `x"y`, "*"})
-	want := `C:\Git\bash.exe C:\t\gh --jq ".[].number" "a b" "x\"y" "*"`
+	// x"y : sans espace ni motif, échappé par syscall.EscapeArg sans guillemets autour (règles de Windows)
+	want := `C:\Git\bash.exe C:\t\gh --jq ".[].number" "a b" x\"y "*"`
 	if got != want {
 		t.Errorf("ligne de commande :\n%s\nattendue :\n%s", got, want)
 	}
