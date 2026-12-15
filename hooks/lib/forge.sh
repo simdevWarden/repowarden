@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Plateforme de gestion de version : github, gitlab, bitbucket, gitea (Gitea,
-# Forgejo, Codeberg) ou other. Réglage forge (git config ou .repowarden.conf),
+# Forgejo, Codeberg) ou other. REPOWARDEN_FORGE, sinon réglage forge (git config ou .repowarden.conf),
 # sinon variables de la CI, sinon adresse du remote origin (domaine interne
 # reconnu s'il contient gitlab, gitea…). Résultat mémorisé : FORGE.
 # Vocabulaire : FORGE_PR (PR / MR), FORGE_REFS (exemple de références).
@@ -10,8 +10,10 @@
 # shellcheck disable=SC2034 # variables utilisées par les scripts qui sourcent ce fichier
 
 forge_init() {
-    local forge="" url
-    if declare -F cfg_r >/dev/null; then
+    local forge="${REPOWARDEN_FORGE:-}" url
+    # REPOWARDEN_FORGE : imposée par l'appelant (bot sur une instance dont le
+    # nom ne dit pas la plateforme), avant tout autre indice
+    if [ -z "$forge" ] && declare -F cfg_r >/dev/null; then
         cfg_r forge ""
         forge="$REPLY"
         if [ -z "$forge" ]; then

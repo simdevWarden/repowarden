@@ -4,7 +4,13 @@
 
 load helpers
 
-BOT="$BATS_TEST_DIRNAME/../bin/bot"
+# Bot testé : binaire Go (REPOWARDEN_TEST_BIN, CI : « repowarden bot »), sinon le script bash
+if [ -n "${REPOWARDEN_TEST_BIN:-}" ]; then
+    BOT=rw_bot
+    rw_bot() { "$REPOWARDEN_TEST_BIN" bot "$@"; }
+else
+    BOT="$BATS_TEST_DIRNAME/../bin/bot"
+fi
 
 # Projet o/$1 (dépôt nu local) ; $2 : contenu de .repowarden.conf (vide : aucun)
 projet() {

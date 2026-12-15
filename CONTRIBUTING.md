@@ -49,7 +49,7 @@ node bin/repowarden.js --version # comme après npm install -g
 go build -o dist/repowarden ./cmd/repowarden && REPOWARDEN_TEST_BIN=$PWD/dist/repowarden bats test/   # bats contre le binaire Go (CI)
 ```
 
-Commandes portées : `run list|rerun`, `pr label|checks|body`, `ticket comment|label` (et leurs anciens noms `run-list`…).
+Commandes portées : `run list|rerun`, `pr label|checks|body`, `ticket comment|label`, `bot` (GitHub et GitLab) (et leurs anciens noms `run-list`…).
 
 ## Conventions
 
