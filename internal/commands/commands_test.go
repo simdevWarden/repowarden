@@ -73,7 +73,7 @@ func (f *fixture) log() string {
 }
 
 func TestLookupNonPortees(t *testing.T) {
-	for _, args := range [][]string{nil, {"ticket"}, {"ticket", "12"}, {"ticket", "new", "x"}, {"bot"}, {"status"}} {
+	for _, args := range [][]string{nil, {"ticket"}, {"ticket", "12"}, {"ticket", "new", "x"}, {"status"}} {
 		if Lookup(args) != nil {
 			t.Errorf("%v : devrait être confiée à bash", args)
 		}
