@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 )
 
 // lookPath cherche gh comme bash (Git Bash) le ferait : le premier du PATH, qu'il soit un exécutable (.exe, .cmd…)
@@ -35,36 +36,56 @@ func lookPath(name string) (string, error) {
 	return "", errors.New(name + " introuvable dans PATH")
 }
 
-// command : un gh sans extension est un script, lancé par bash comme le faisait la version bash. MSYS=noglob : lancé
-// par un programme natif, le runtime MSYS de Git pour Windows développe lui-même les motifs de fichiers des arguments,
-// et plante (0xC0000005) sur un argument comme « .[].number » (filtre --jq de gh) ; les arguments doivent arriver
-// tels quels.
+// command : un gh sans extension est un script, lancé par bash comme le faisait la version bash. Ligne de commande
+// construite ici : lancé par un programme natif, le runtime MSYS de Git pour Windows développe les motifs de fichiers
+// des arguments non entourés de guillemets, et plante (0xC0000005) sur « .[].number » (filtre --jq de gh). Tout
+// argument qui contient un caractère de motif est donc entouré de guillemets, ce qui le protège ; l'échappement reste
+// celui de Windows, que MSYS lit déjà correctement.
 func command(path string, args ...string) *exec.Cmd {
 	if filepath.Ext(path) == "" {
 		if bash, err := exec.LookPath("bash"); err == nil {
-			cmd := exec.Command(bash, append([]string{path}, args...)...)
-			cmd.Env = noGlobEnv(os.Environ())
+			argv := append([]string{bash, path}, args...)
+			cmd := exec.Command(bash, argv[1:]...)
+			cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: commandLine(argv)}
 			return cmd
 		}
 	}
 	return exec.Command(path, args...)
 }
 
-// noGlobEnv ajoute noglob aux options MSYS de l'environnement (sans retirer celles déjà posées).
-func noGlobEnv(env []string) []string {
-	out := make([]string, 0, len(env)+1)
-	found := false
-	for _, kv := range env {
-		if name, val, ok := strings.Cut(kv, "="); ok && strings.EqualFold(name, "MSYS") {
-			found = true
-			if !strings.Contains(" "+val+" ", " noglob ") {
-				kv = name + "=" + strings.TrimSpace(val+" noglob")
-			}
+// commandLine : ligne de commande Windows de argv, chaque argument échappé comme syscall.EscapeArg, et toujours
+// entouré de guillemets s'il contient un caractère de motif (sinon seulement s'il le faut).
+func commandLine(argv []string) string {
+	parts := make([]string, len(argv))
+	for i, a := range argv {
+		if strings.ContainsAny(a, "*?[]{}") && !strings.ContainsAny(a, " \t\"") {
+			parts[i] = `"` + escapeQuoted(a) + `"`
+		} else {
+			parts[i] = syscall.EscapeArg(a)
 		}
-		out = append(out, kv)
 	}
-	if !found {
-		out = append(out, "MSYS=noglob")
+	return strings.Join(parts, " ")
+}
+
+// escapeQuoted : contenu d'un argument entre guillemets (règles de Windows : barres obliques inverses doublées devant
+// un guillemet et en fin d'argument, guillemets échappés).
+func escapeQuoted(s string) string {
+	var b strings.Builder
+	slashes := 0
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; c {
+		case '\\':
+			slashes++
+			b.WriteByte(c)
+		case '"':
+			b.WriteString(strings.Repeat(`\`, slashes+1))
+			b.WriteByte(c)
+			slashes = 0
+		default:
+			slashes = 0
+			b.WriteByte(c)
+		}
 	}
-	return out
+	b.WriteString(strings.Repeat(`\`, slashes))
+	return b.String()
 }

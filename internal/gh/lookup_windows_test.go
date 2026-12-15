@@ -36,8 +36,8 @@ func TestLookPathLikeBash(t *testing.T) {
 }
 
 // Un gh script reçoit exactement les arguments d'Output et de Run, crochets, espaces et retours ligne compris
-// (non-régression : sans MSYS=noglob, bash plantait sur « .[].number », filtre de la vérification d'une PR ouverte
-// de migrate --pr).
+// (non-régression : sans guillemets, bash plantait sur « .[].number », filtre de la vérification d'une PR ouverte de
+// migrate --pr ; et les guillemets d'un filtre jq doivent arriver intacts).
 func TestScriptReceivesArgs(t *testing.T) {
 	dir := t.TempDir()
 	logFile := filepath.Join(dir, "log")
@@ -48,7 +48,8 @@ func TestScriptReceivesArgs(t *testing.T) {
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("GH_TEST_LOG", logFile)
 	r := &Runner{Out: io.Discard, Err: io.Discard}
-	out, code := r.OutputQuiet("pr", "list", "--head", "chore/x", "--json", "number", "--jq", ".[].number")
+	out, code := r.OutputQuiet("pr", "list", "--head", "chore/x", "--json", "number", "--jq", ".[].number",
+		`.[] | select(.name == "repowarden") | .id`)
 	if code != 0 || strings.TrimSpace(out) != "12" {
 		data, _ := os.ReadFile(logFile)
 		t.Fatalf("Output : code %d, sortie %q, reçu %q", code, out, data)
@@ -57,21 +58,17 @@ func TestScriptReceivesArgs(t *testing.T) {
 		t.Fatalf("Run : code %d", code)
 	}
 	data, _ := os.ReadFile(logFile)
-	want := "pr|list|--head|chore/x|--json|number|--jq|.[].number|\npr|create|--body|a b\nc [x]|\n"
+	want := "pr|list|--head|chore/x|--json|number|--jq|.[].number|.[] | select(.name == \"repowarden\") | .id|\n" +
+		"pr|create|--body|a b\nc [x]|\n"
 	if string(data) != want {
 		t.Fatalf("arguments reçus :\n%q\nattendus :\n%q", data, want)
 	}
 }
 
-func TestNoGlobEnv(t *testing.T) {
-	got := noGlobEnv([]string{"PATH=x", "MSYS=winsymlinks:nativestrict"})
-	if got[1] != "MSYS=winsymlinks:nativestrict noglob" {
-		t.Errorf("option ajoutée : %v", got)
-	}
-	if got := noGlobEnv([]string{"PATH=x"}); got[len(got)-1] != "MSYS=noglob" {
-		t.Errorf("variable créée : %v", got)
-	}
-	if got := noGlobEnv([]string{"MSYS=noglob"}); len(got) != 1 || got[0] != "MSYS=noglob" {
-		t.Errorf("doublon : %v", got)
+func TestCommandLine(t *testing.T) {
+	got := commandLine([]string{`C:\Git\bash.exe`, `C:\t\gh`, "--jq", ".[].number", "a b", `x"y`, "*"})
+	want := `C:\Git\bash.exe C:\t\gh --jq ".[].number" "a b" "x\"y" "*"`
+	if got != want {
+		t.Errorf("ligne de commande :\n%s\nattendue :\n%s", got, want)
 	}
 }
