@@ -289,7 +289,7 @@ jobs:
           echo "workflows=$WORKFLOWS" >>"$GITHUB_OUTPUT"
 
       - id: release
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         with:
           token: ${{ github.token }}
           # Branche du push (main en mode cycle) : sans cela, release-please vise
@@ -325,7 +325,7 @@ jobs:
       # Le merge fait par GITHUB_TOKEN ne relance pas le workflow : on publie ici
       - id: publish
         if: steps.merge.outputs.merged == 'true'
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         with:
           token: ${{ github.token }}
           target-branch: ${{ github.ref_name }}
