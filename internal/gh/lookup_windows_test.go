@@ -62,3 +62,46 @@ func TestScriptReceivesArgs(t *testing.T) {
 		t.Fatalf("arguments reçus :\n%q\nattendus :\n%q", data, want)
 	}
 }
+
+// Diagnostic : quelle façon de lancer un gh script fait planter bash (0xC0000005) sous Windows ? Chaque variante est
+// signalée sans arrêter les autres.
+func TestScriptLaunchVariants(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte("#!/usr/bin/env bash\necho 12\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	p, err := lookPath("gh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	devnull, _ := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	defer devnull.Close()
+	errFile, _ := os.Create(filepath.Join(dir, "err"))
+	defer errFile.Close()
+	cases := []struct {
+		name   string
+		stderr io.Writer
+		args   []string
+	}{
+		{"stderr fichier, crochets", errFile, []string{"pr", "list", "--jq", ".[].number"}},
+		{"stderr NUL, crochets", devnull, []string{"pr", "list", "--jq", ".[].number"}},
+		{"stderr nil, crochets", nil, []string{"pr", "list", "--jq", ".[].number"}},
+		{"stderr tube (io.Discard), crochets", io.Discard, []string{"pr", "list", "--jq", ".[].number"}},
+		{"stderr tube (io.Discard), sans crochets", io.Discard, []string{"pr", "view", "1"}},
+		{"stderr tube (tampon), sans crochets", &strings.Builder{}, []string{"pr", "view", "1"}},
+	}
+	for _, c := range cases {
+		var out strings.Builder
+		cmd := command(p, c.args...)
+		cmd.Stdout = &out
+		if c.stderr != nil {
+			cmd.Stderr = c.stderr
+		}
+		err := cmd.Run()
+		t.Logf("%-40s bash=%s err=%v sortie=%q", c.name, cmd.Path, err, out.String())
+		if err != nil || strings.TrimSpace(out.String()) != "12" {
+			t.Errorf("%s : échec (%v)", c.name, err)
+		}
+	}
+}
