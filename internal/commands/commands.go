@@ -20,10 +20,7 @@ func Lookup(args []string) Func {
 	case "run":
 		return group("help.run", rest, map[string]func(*app.App, []string) int{"list": runList, "rerun": runRerun})
 	case "pr":
-		if len(rest) > 0 && rest[0] == "body" {
-			return nil // pas encore portée
-		}
-		return group("help.pr", rest, map[string]func(*app.App, []string) int{"label": prLabel, "checks": prChecks})
+		return group("help.pr", rest, map[string]func(*app.App, []string) int{"label": prLabel, "checks": prChecks, "body": prBody})
 	case "ticket":
 		if len(rest) > 0 {
 			switch rest[0] {
