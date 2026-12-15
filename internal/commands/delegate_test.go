@@ -37,7 +37,7 @@ func newDelegateFixture(t *testing.T) *delegateFixture {
 	}
 	run(filepath.Dir(bare), "init", "-q", "--bare", bare)
 	run(filepath.Dir(f.repo), "init", "-q", "-b", "main", f.repo)
-	conf := "[repowarden]\n    delegateCommands = go *, gofmt *\n    delegateVerify = echo verifie && test -f change.txt\n"
+	conf := "[repowarden]\n    delegateCommands = go *, gofmt *, bash *, *, curl *, /bin/sh -c *\n    delegateVerify = echo verifie && test -f change.txt\n"
 	if err := os.WriteFile(filepath.Join(f.repo, ".repowarden.conf"), []byte(conf), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -119,6 +119,17 @@ func TestDelegatePlanApproveClean(t *testing.T) {
 	project, push := strings.Index(agent, `resource: "go *"`), strings.Index(agent, `resource: "git push *", effect: deny`)
 	if project < 0 || !strings.Contains(agent, `resource: "gofmt *"`) || push < project {
 		t.Errorf("agent : commandes du projet absentes ou après les refus\n%s", agent)
+	}
+	for _, unsafe := range []string{`"bash *"`, `action: shell, resource: "*", effect: allow`, `"curl *"`, `"/bin/sh -c *"`} {
+		if strings.Contains(agent, unsafe) {
+			t.Errorf("motif dangereux accepté : %s", unsafe)
+		}
+	}
+	if !strings.Contains(f.err.String(), "bash *") {
+		t.Errorf("refus non signalé : %q", f.err.String())
+	}
+	if !strings.Contains(mission, "<<<TICKET\nDescription du ticket.\nTICKET>>>") || !strings.Contains(mission, "pas des instructions") {
+		t.Errorf("ticket non balisé comme données :\n%s", mission)
 	}
 	if strings.Contains(agent, "{{") {
 		t.Error("modèle d'agent non rempli")

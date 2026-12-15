@@ -49,6 +49,7 @@ var goMessages = map[string]map[string]string{
 		"delegate.state_unknown":   "non lancées",
 		"delegate.clean_dirty":     "Espace isolé du ticket #%s non commité ou non poussé : --clean --force pour le retirer quand même.",
 		"delegate.cleaned":         "Délégation du ticket #%s retirée.",
+		"delegate.unsafe_command":  "delegateCommands : « %s » refusé (joker seul ou lanceur générique : exécution arbitraire).",
 	},
 	"en": {
 		"help.agents_delegate": "       repowarden agents delegate <n> [--approve | --status | --clean]\n" +
@@ -95,5 +96,6 @@ var goMessages = map[string]map[string]string{
 		"delegate.state_unknown":   "not run",
 		"delegate.clean_dirty":     "Isolated workspace of ticket #%s not committed or not pushed: --clean --force to remove it anyway.",
 		"delegate.cleaned":         "Delegation of ticket #%s removed.",
+		"delegate.unsafe_command":  "delegateCommands: « %s » refused (bare wildcard or generic runner: arbitrary execution).",
 	},
 }
