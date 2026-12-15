@@ -68,6 +68,30 @@ Mêmes options qu'`init` (`--claude`, `--opencode`, `--projet`, `--global`). Seu
 
 Si la skill repowarden posée par `repowarden agents init` garde son repère `<!-- repowarden:skill ... -->`, elle est considérée comme posée par repowarden et sera remplacée par le modèle à la prochaine relance d'`agents init`. Pour la personnaliser, retirer cette ligne repère dans `SKILL.md` (Claude Code ou opencode, projet ou global). Une skill sans repère est gardée telle quelle par `agents init` et par `agents retirer`.
 
+## Déléguer un ticket à opencode
+
+`repowarden agents delegate <n>` fait travailler opencode sur un ticket **validé**, en deux temps, sans commande à
+lancer à la main ni approbation globale :
+
+```bash
+repowarden ticket <n>                      # branche du ticket, si ce n'est pas fait
+repowarden agents delegate <n>             # l'agent lit le ticket et présente son plan : rien n'est modifié
+repowarden agents delegate <n> --approve   # ta validation : il applique le plan, puis les vérifications tournent
+repowarden agents delegate <n> --status    # état ; --clean retire l'espace isolé
+```
+
+- **Préalables** : ticket ouvert, label `validé`, commentaire « Conception retenue » d'un mainteneur, branche du ticket
+  sur `origin`. La mission de l'agent (`MISSION.md`) est tirée du ticket et de cette conception.
+- **Espace isolé** : worktree Git dans `.git/repowarden/delegations/<n>/work`, sur la branche du ticket. Ton arbre de
+  travail n'est pas touché ; le plan, la session, le journal et les vérifications sont gardés à côté.
+- **Agent borné** : modèle versionné `hooks/agents/opencode-delegate.md`. Tout est refusé sauf la lecture, la
+  modification dans l'espace isolé, les commandes Git en lecture et celles du projet (`delegateCommands` dans
+  `.repowarden.conf`) ; `git commit`, `git push`, changement de branche, `gh` et `rm -rf` restent toujours refusés.
+- **Validation** : sans `--approve`, rien n'est modifié. Les vérifications (`delegateVerify`) sont lancées par
+  repowarden, pas par l'agent, et leur sortie est gardée.
+- **Après** : relis (`git -C .git/repowarden/delegations/<n>/work diff`), puis `repowarden cc` dans l'espace isolé,
+  push et PR, comme pour un travail fait à la main.
+
 ## Vérificateur : `repowarden guard`
 
 Un seul vérificateur pour tous les outils : il lit l'action sur l'entrée standard (JSON) et répond par son code de sortie.

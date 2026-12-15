@@ -31,6 +31,20 @@ func Lookup(args []string) Func {
 			a.UI.Attention(a.T("cli.deprecated_name", "migrer", "migrate"))
 			return migrate(a, rest)
 		}
+	case "agents":
+		// Seule la délégation est en Go ; init, remove… restent en bash. L'aide de agents est complétée ici par
+		// celle de delegate (texte déclaré en Go, pas dans les catalogues bash)
+		if len(rest) > 0 && rest[0] == "delegate" {
+			return with(delegate, rest[1:])
+		}
+		if len(rest) > 0 && isHelp(rest[0]) {
+			return func(a *app.App) int {
+				a.Help(a.UI.Out, "help.agents")
+				a.Help(a.UI.Out, "help.agents_delegate")
+				return 0
+			}
+		}
+		return nil
 	case "ticket":
 		if len(rest) > 0 {
 			switch rest[0] {

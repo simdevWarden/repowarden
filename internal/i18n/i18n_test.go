@@ -138,7 +138,9 @@ func TestParityWithBash(t *testing.T) {
 while IFS= read -r k; do _tr "$k"; printf '%s\0' "$_T"; _tr "$k" "A" "B"; printf '%s\0' "$_T"; done`
 		var keys []string
 		for k := range tr.fr {
-			keys = append(keys, k)
+			if _, goOnly := goMessages["fr"][k]; !goOnly {
+				keys = append(keys, k)
+			}
 		}
 		sort.Strings(keys)
 		cmd := exec.Command(bash, "-c", script)
@@ -159,6 +161,33 @@ while IFS= read -r k; do _tr "$k"; printf '%s\0' "$_T"; _tr "$k" "A" "B"; printf
 			if g := tr.T(k, "A", "B"); g != got[2*i+1] {
 				t.Errorf("%s %s avec arguments :\n go   %q\n bash %q", lang, k, g, got[2*i+1])
 			}
+		}
+	}
+}
+
+// Messages déclarés en Go : chacun existe en français et en anglais, et aucun ne redéfinit une clé des catalogues bash.
+func TestGoMessages(t *testing.T) {
+	for k := range goMessages["fr"] {
+		if _, ok := goMessages["en"][k]; !ok {
+			t.Errorf("clé sans anglais : %s", k)
+		}
+	}
+	for k := range goMessages["en"] {
+		if _, ok := goMessages["fr"][k]; !ok {
+			t.Errorf("clé sans français : %s", k)
+		}
+	}
+	data, err := repowarden.Catalogs.ReadFile("hooks/lib/i18n/fr.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bash, err := ParseCatalog(string(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k := range goMessages["fr"] {
+		if _, ok := bash[k]; ok {
+			t.Errorf("clé déjà dans fr.sh : %s", k)
 		}
 	}
 }

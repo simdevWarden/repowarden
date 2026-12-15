@@ -25,6 +25,12 @@ func Load(fsys fs.FS, lang string) (*Translator, error) {
 		if err != nil {
 			return nil, err
 		}
+		// Messages des commandes nées en Go (go.go) : ajoutés au catalogue, sans écraser une clé bash
+		for k, v := range goMessages[name] {
+			if _, exists := m[k]; !exists {
+				m[k] = v
+			}
+		}
 		*dst = m
 	}
 	return t, nil
