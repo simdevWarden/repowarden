@@ -156,7 +156,7 @@ YML
     mkdir -p "$BATS_TEST_TMPDIR/bin"
     cat >"$BATS_TEST_TMPDIR/bin/gh" <<'GH'
 #!/usr/bin/env bash
-echo "$*" >>"$GH_LOG"
+echo "$* [GH_PR_OPEN=${GH_PR_OPEN:-}]" >>"$GH_LOG"
 case "$1 $2" in
     "pr list") [ -n "${GH_PR_OPEN:-}" ] && echo 12 ;;
 esac
@@ -185,7 +185,8 @@ GH
     export GH_PR_OPEN=1
     run "$MIGRER" --pr
     unset GH_PR_OPEN
-    [ "$status" -eq 0 ]
+    # Diagnostic : appels reçus par le faux gh (et la variable qu'il voit) en cas d'échec
+    [ "$status" -eq 0 ] || { echo "--- gh :"; cat "$GH_LOG"; return 1; }
     [[ "$output" == *"déjà ouverte"* ]] || false
     ! grep -q "^pr create" "$GH_LOG"
     [ "$(git branch --show-current)" = main ]
