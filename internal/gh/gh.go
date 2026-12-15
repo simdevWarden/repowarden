@@ -55,6 +55,22 @@ func (r *Runner) Output(args ...string) (string, int) {
 	return out.String(), rc
 }
 
+// OutputQuiet : comme Output, erreurs de gh masquées (2>/dev/null en bash : la commande les explique elle-même).
+func (r *Runner) OutputQuiet(args ...string) (string, int) {
+	saved := r.Err
+	r.Err = io.Discard
+	defer func() { r.Err = saved }()
+	return r.Output(args...)
+}
+
+// RunQuietOut : comme Run, sortie standard masquée (>/dev/null), erreurs transmises.
+func (r *Runner) RunQuietOut(args ...string) int {
+	saved := r.Out
+	r.Out = io.Discard
+	defer func() { r.Out = saved }()
+	return r.Run(args...)
+}
+
 func (r *Runner) path() (string, error) {
 	if r.Bin != "" {
 		return r.Bin, nil
