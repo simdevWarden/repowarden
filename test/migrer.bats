@@ -4,7 +4,13 @@
 
 load helpers
 
-MIGRER="$BATS_TEST_DIRNAME/../bin/migrate"
+# migrer testé : binaire Go (REPOWARDEN_TEST_BIN, CI : « repowarden migrate »), sinon le script bash
+if [ -n "${REPOWARDEN_TEST_BIN:-}" ]; then
+    MIGRER=rw_migrate
+    rw_migrate() { "$REPOWARDEN_TEST_BIN" migrate "$@"; }
+else
+    MIGRER="$BATS_TEST_DIRNAME/../bin/migrate"
+fi
 
 setup() {
     setup_repo
@@ -150,7 +156,7 @@ YML
     mkdir -p "$BATS_TEST_TMPDIR/bin"
     cat >"$BATS_TEST_TMPDIR/bin/gh" <<'GH'
 #!/usr/bin/env bash
-echo "$*" >>"$GH_LOG"
+echo "$* [GH_PR_OPEN=${GH_PR_OPEN:-}]" >>"$GH_LOG"
 case "$1 $2" in
     "pr list") [ -n "${GH_PR_OPEN:-}" ] && echo 12 ;;
 esac
@@ -173,15 +179,22 @@ GH
     [[ "$output" == *"PR de migration ouverte"* ]] || false
     # PR déjà ouverte : rien
     git switch -q main
-    : >"$GH_LOG"
-    GH_PR_OPEN=1 run "$MIGRER" --pr
-    [ "$status" -eq 0 ]
+    echo "--- appel 3" >>"$GH_LOG"
+    # Exportée, pas en préfixe : sous Windows, Git Bash ne transmet au binaire Go (programme natif) que les variables
+    # exportées, et le faux gh ne la verrait pas
+    export GH_PR_OPEN=1
+    run "$MIGRER" --pr
+    unset GH_PR_OPEN
+    # Diagnostic : appels reçus par le faux gh (et la variable qu'il voit) en cas d'échec
+    [ "$status" -eq 0 ] || { echo "--- gh (GH_LOG=$GH_LOG, gh=$(command -v gh)) :"; cat "$GH_LOG"; return 1; }
     [[ "$output" == *"déjà ouverte"* ]] || false
-    ! grep -q "^pr create" "$GH_LOG"
+    ! sed -n '/^--- appel 3/,$p' "$GH_LOG" | grep -q "^pr create"
     [ "$(git branch --show-current)" = main ]
 }
 
 @test "migrer --pr sur GitLab : MR ouverte par l'API (textes encodes) ; rien si une MR est ouverte" {
+    # Version Go : son propre client HTTP, sans curl ; même cas couvert par internal/commands/migrate_test.go
+    [ -z "${REPOWARDEN_TEST_BIN:-}" ] || skip "version Go : client HTTP propre, testé en Go"
     mkdir -p "$BATS_TEST_TMPDIR/bin"
     cat >"$BATS_TEST_TMPDIR/bin/curl" <<'CURL'
 #!/usr/bin/env bash

@@ -16,7 +16,7 @@ func runGit(t *testing.T, dir string, args ...string) {
 	}
 }
 
-func TestPaquetNpm(t *testing.T) {
+func TestNpmPackage(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"name":"repowarden","version":"4.18.4"}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -46,5 +46,24 @@ func TestClone(t *testing.T) {
 	runGit(t, dir, "switch", "-q", "develop")
 	if got := Of(dir); got != "1.1.0" {
 		t.Errorf("version %q, attendue 1.1.0", got)
+	}
+}
+
+func TestMajor(t *testing.T) {
+	env := func(m string) func(string) string {
+		return func(k string) string {
+			if k == "REPOWARDEN_MAJEURE" {
+				return m
+			}
+			return ""
+		}
+	}
+	for v, want := range map[string]string{"4.18.4": "4", "5.0.0-next.2": "4", "4.19.0-next.1": "4", "0.0.0-dev": "", "": "", "4": "4"} {
+		if got := Major(v, env("")); got != want {
+			t.Errorf("Major(%q) = %q, attendu %q", v, got, want)
+		}
+	}
+	if Major("4.18.4", env("7")) != "7" {
+		t.Error("REPOWARDEN_MAJEURE ignorée")
 	}
 }

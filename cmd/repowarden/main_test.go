@@ -12,7 +12,7 @@ import (
 
 // Binaire compilé puis lancé sur une fausse installation : commande portée (--version) en Go, les autres confiées
 // au point d'entrée bash avec les mêmes arguments, entrée, sorties et code de retour.
-func TestBinaire(t *testing.T) {
+func TestBinary(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("bash de test POSIX")
 	}

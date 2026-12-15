@@ -16,16 +16,16 @@ import (
 
 // fakeGitLab : API GitLab simulée (projets, fichiers, branches protégées, réglages, issues), appels notés.
 type fakeGitLab struct {
-	mu        sync.Mutex
-	calls     []string
-	projects  []string          // chemins (g/a…), branche par défaut main
-	confs     map[string]string // contenu de .repowarden.conf par projet
-	protected map[string]string // branche protégée (JSON) par projet
-	settings  map[string]string // réglages de fusion (JSON) par projet
-	refuse    map[string]bool   // écritures refusées (403)
-	issues    string            // réponse de la recherche d'issues
-	token     string            // jeton reçu
-	forms     map[string]url.Values
+	mu           sync.Mutex
+	calls        []string
+	projects     []string          // chemins (g/a…), branche par défaut main
+	confs        map[string]string // contenu de .repowarden.conf par projet
+	protected    map[string]string // branche protégée (JSON) par projet
+	settings     map[string]string // réglages de fusion (JSON) par projet
+	rejectWrites map[string]bool   // écritures refusées (403)
+	issues       string            // réponse de la recherche d'issues
+	token        string            // jeton reçu
+	forms        map[string]url.Values
 }
 
 func (g *fakeGitLab) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -78,7 +78,7 @@ func (g *fakeGitLab) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		_, _ = w.Write([]byte(`{"default_branch":"main","only_allow_merge_if_pipeline_succeeds":false}`))
 	case r.Method != "GET":
-		if g.refuse[name] {
+		if g.rejectWrites[name] {
 			w.WriteHeader(403)
 			_, _ = w.Write([]byte(`{"message":"403 Forbidden"}`))
 			return
@@ -117,12 +117,12 @@ const settingsOK = `{"default_branch":"main","only_allow_merge_if_pipeline_succe
 func gitlabFixture(t *testing.T) (*fixture, *fakeGitLab) {
 	f := newFixture(t)
 	g := &fakeGitLab{
-		confs:     map[string]string{"b": "[repowarden]\n    bot = off\n", "c": "[repowarden]\n", "d": "[repowarden]\n    bot = pr\n", "e": "[repogarde]\n"},
-		protected: map[string]string{"e": protectionOK},
-		settings:  map[string]string{"e": settingsOK},
-		refuse:    map[string]bool{},
-		forms:     map[string]url.Values{},
-		issues:    "[]",
+		confs:        map[string]string{"b": "[repowarden]\n    bot = off\n", "c": "[repowarden]\n", "d": "[repowarden]\n    bot = pr\n", "e": "[repogarde]\n"},
+		protected:    map[string]string{"e": protectionOK},
+		settings:     map[string]string{"e": settingsOK},
+		rejectWrites: map[string]bool{},
+		forms:        map[string]url.Values{},
+		issues:       "[]",
 	}
 	srv := httptest.NewServer(g)
 	t.Cleanup(srv.Close)
@@ -147,7 +147,7 @@ func gitlabFixture(t *testing.T) (*fixture, *fakeGitLab) {
 	migrate := `#!/usr/bin/env bash
 n="$(basename "$PWD")"
 echo "migrate $n $* forge=$REPOWARDEN_FORGE ident=$(git config user.name) <$(git config user.email)>" >>"` + f.dir + `/log"
-echo "aide $n $(git config --get-all credential.helper | tail -n 1)" >>"` + f.dir + `/log"
+echo "helper $n $(git config --get-all credential.helper | tail -n 1)" >>"` + f.dir + `/log"
 case " ${MIG_PR:-} " in
     *" $n "*) echo "✔ PR de migration ouverte (chore/migration-repowarden-v4)." ;;
     *) echo "✔ Rien à migrer : le projet utilise déjà les noms de repowarden." ;;
@@ -224,7 +224,7 @@ func TestBotGitLab(t *testing.T) {
 	}
 }
 
-func TestBotGitLabGroupeDryRunEtErreurs(t *testing.T) {
+func TestBotGitLabGroupDryRunAndErrors(t *testing.T) {
 	f, g := gitlabFixture(t)
 	if code := f.run("bot", "--forge", "gitlab", "--group", "g", "--dry-run"); code != 0 {
 		t.Fatalf("dry-run : %d %s", code, f.err.String())
@@ -243,7 +243,7 @@ func TestBotGitLabGroupeDryRunEtErreurs(t *testing.T) {
 
 	// Une erreur n'arrête pas les autres projets ; détail dans le rapport, échec à la fin
 	g.confs["b"] = "[repowarden]\n    bot = peut-etre\n"
-	g.refuse["c"] = true
+	g.rejectWrites["c"] = true
 	report := filepath.Join(t.TempDir(), "rapport.md")
 	if code := f.run("bot", "--forge", "gitlab", "--rapport", report); code != 1 {
 		t.Errorf("échec attendu, code %d", code)
@@ -259,7 +259,7 @@ func TestBotGitLabGroupeDryRunEtErreurs(t *testing.T) {
 	}
 }
 
-func TestBotGitLabProtectionRemplaceeEtRefus(t *testing.T) {
+func TestBotGitLabProtectionReplacedAndRefusals(t *testing.T) {
 	f, g := gitlabFixture(t)
 	g.protected["c"] = `{"push_access_levels":[{"access_level":30}],"merge_access_levels":[{"access_level":30}],"allow_force_push":true}`
 	if code := f.run("bot", "--forge", "gitlab", "--repo", "g/c"); code != 0 {

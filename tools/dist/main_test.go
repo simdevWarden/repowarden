@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestNoms(t *testing.T) {
+func TestNames(t *testing.T) {
 	if Name("windows", "arm64") != "repowarden-windows-arm64.exe" || Name("darwin", "arm64") != "repowarden-darwin-arm64" {
 		t.Fatal("noms inattendus")
 	}

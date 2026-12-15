@@ -42,7 +42,7 @@ func TestParseCatalog(t *testing.T) {
 	}
 }
 
-func TestSprintfCommeBash(t *testing.T) {
+func TestSprintfLikeBash(t *testing.T) {
 	cases := []struct {
 		format string
 		args   []string
@@ -63,7 +63,7 @@ func TestSprintfCommeBash(t *testing.T) {
 	}
 }
 
-func TestTranslatorRepli(t *testing.T) {
+func TestTranslatorFallback(t *testing.T) {
 	fsys := fstest.MapFS{
 		"hooks/lib/i18n/fr.sh": {Data: []byte("        k.both) _M=\"bonjour %s\" ;;\n        k.fr) _M=\"seulement fr\" ;;\n")},
 		"hooks/lib/i18n/en.sh": {Data: []byte("        k.both) _M=\"hello %s\" ;;\n")},
@@ -84,7 +84,7 @@ func TestTranslatorRepli(t *testing.T) {
 }
 
 // Les vrais catalogues se lisent en entier, et chaque clé anglaise existe en français (langue de référence).
-func TestCataloguesDuDepot(t *testing.T) {
+func TestRepositoryCatalogs(t *testing.T) {
 	tr, err := Load(repowarden.Catalogs, "fr")
 	if err != nil {
 		t.Fatal(err)
@@ -123,7 +123,7 @@ func TestResolveLang(t *testing.T) {
 }
 
 // Parité avec bash : chaque clé, sans argument et avec deux, donne le même texte que _tr (hooks/lib/i18n.sh).
-func TestPariteAvecBash(t *testing.T) {
+func TestParityWithBash(t *testing.T) {
 	bash, err := exec.LookPath("bash")
 	if err != nil || runtime.GOOS == "windows" {
 		// Windows : la parité est la même qu'ailleurs, les catalogues étant communs ; Git Bash y est trop lent

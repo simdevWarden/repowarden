@@ -78,6 +78,13 @@ jobs:
         env:
           BATS_TEST_TIMEOUT: "300" # une boucle infinie échoue au lieu de bloquer la CI
         run: bats --print-output-on-failure test/
+      # bin/bot et bin/migrate (bash) servent encore au workflow réutilisable bot.yml : leurs tests passent aussi par
+      # eux, la suite ci-dessus passant par le binaire Go (ticket #627)
+      - name: Tests des scripts bash encore utilisés par les workflows
+        env:
+          BATS_TEST_TIMEOUT: "300"
+          REPOWARDEN_TEST_BIN: ""
+        run: bats --print-output-on-failure test/bot.bats test/migrer.bats
 
   # Windows : créer un processus y coûte ~20-50 ms (émulation de fork par Git
   # Bash) contre ~1 ms ailleurs ; les tests sont donc répartis en parallèle.

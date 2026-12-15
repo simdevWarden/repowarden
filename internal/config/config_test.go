@@ -16,7 +16,7 @@ func run(t *testing.T, dir string, args ...string) {
 	}
 }
 
-func TestPriorites(t *testing.T) {
+func TestPriorities(t *testing.T) {
 	// Configuration globale isolée du poste
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "gitconfig"))
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
@@ -62,7 +62,7 @@ func TestPriorites(t *testing.T) {
 	}
 }
 
-func TestHorsDepot(t *testing.T) {
+func TestOutsideRepository(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "gitconfig"))
 	c := Load(t.TempDir())
 	if c.Toplevel != "" || c.Get("lang", "x") != "x" {
