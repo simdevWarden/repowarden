@@ -3,8 +3,10 @@
 package gh
 
 import (
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -30,5 +32,33 @@ func TestLookPathLikeBash(t *testing.T) {
 	t.Setenv("PATH", path)
 	if cmd := command(filepath.Join(script, "gh"), "auth", "status"); filepath.Base(cmd.Path) == "gh" {
 		t.Fatalf("script lancé sans bash : %v", cmd.Args)
+	}
+}
+
+// Un gh script reçoit exactement les arguments d'Output et de Run, crochets, espaces et retours ligne compris
+// (diagnostic de migrate --pr sous Windows : la vérification d'une PR ouverte, gh pr list --jq .[].number, ne
+// semblait pas l'atteindre).
+func TestScriptReceivesArgs(t *testing.T) {
+	dir := t.TempDir()
+	logFile := filepath.Join(dir, "log")
+	script := "#!/usr/bin/env bash\nprintf '%s|' \"$@\" >>\"$GH_TEST_LOG\"\necho >>\"$GH_TEST_LOG\"\necho 12\n"
+	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("GH_TEST_LOG", logFile)
+	r := &Runner{Out: io.Discard, Err: io.Discard}
+	out, code := r.OutputQuiet("pr", "list", "--head", "chore/x", "--json", "number", "--jq", ".[].number")
+	if code != 0 || strings.TrimSpace(out) != "12" {
+		data, _ := os.ReadFile(logFile)
+		t.Fatalf("Output : code %d, sortie %q, reçu %q", code, out, data)
+	}
+	if code := r.Run("pr", "create", "--body", "a b\nc [x]"); code != 0 {
+		t.Fatalf("Run : code %d", code)
+	}
+	data, _ := os.ReadFile(logFile)
+	want := "pr|list|--head|chore/x|--json|number|--jq|.[].number|\npr|create|--body|a b\nc [x]|\n"
+	if string(data) != want {
+		t.Fatalf("arguments reçus :\n%q\nattendus :\n%q", data, want)
 	}
 }
