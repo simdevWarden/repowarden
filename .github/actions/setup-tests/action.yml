@@ -1,6 +1,6 @@
 # Outillage des tests bats (partagé par les jobs Linux, macOS et Windows)
 name: setup-tests
-description: Installe go, node, python, bats, ruff et gitleaks
+description: Installe go, node, python, bats, ruff et gitleaks ; construit le binaire Go testé
 runs:
   using: composite
   steps:
@@ -22,3 +22,11 @@ runs:
         pip install --require-hashes -r ci/requirements/tests.txt
         ci/install-tool.sh gitleaks
         echo "$REPOWARDEN_BIN" >>"$GITHUB_PATH"
+    # Point d'entrée testé par bats : le binaire Go (ticket #627), qui confie à bash les commandes pas encore portées
+    - name: Binaire Go de repowarden
+      shell: bash
+      run: |
+        exe="$PWD/dist/repowarden"
+        [ "$RUNNER_OS" != Windows ] || exe="$exe.exe"
+        go build -o "$exe" ./cmd/repowarden
+        echo "REPOWARDEN_TEST_BIN=$exe" >>"$GITHUB_ENV"

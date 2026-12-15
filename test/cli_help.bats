@@ -5,7 +5,8 @@
 
 load helpers
 
-RW="$BATS_TEST_DIRNAME/../bin/repowarden"
+# Point d'entrée testé : binaire Go (REPOWARDEN_TEST_BIN, CI), sinon le script bash
+RW="${REPOWARDEN_TEST_BIN:-$BATS_TEST_DIRNAME/../bin/repowarden}"
 TICKET="$BATS_TEST_DIRNAME/../bin/ticket"
 
 setup() {
@@ -230,7 +231,9 @@ MD
 # --- pr checks, run list, --help des sous-commandes (ticket #427) -------------
 
 # gh simulé : journal des appels dans $GH_LOG ; gh pr checks répond le JSON
-# de $GH_CHECKS (ce que donne -q '.[] | …' sur la réponse réelle)
+# du fichier $GH_CHECKS_FILE (ce que donne -q '.[] | …' sur la réponse réelle). Un fichier, pas
+# une variable : sous Windows, Git Bash convertit les valeurs d'allure chemin (https://…, « : ») passées à un
+# programme natif (binaire Go), et le faux gh recevrait une réponse altérée
 setup_gh_log() {
     F="$BATS_TEST_TMPDIR/gh"
     mkdir -p "$F/bin"
@@ -238,13 +241,13 @@ setup_gh_log() {
 #!/usr/bin/env bash
 echo "$*" >>"$GH_LOG"
 case "$*" in
-    "pr checks "*) printf '%b' "${GH_CHECKS:-}" ;;
+    "pr checks "*) [ ! -f "$GH_CHECKS_FILE" ] || printf '%b' "$(cat "$GH_CHECKS_FILE")" ;;
     "repo view "*) echo o/r ;;
 esac
 exit 0
 GH
     chmod +x "$F/bin/gh"
-    export GH_LOG="$BATS_TEST_TMPDIR/gh.log"
+    export GH_LOG="$BATS_TEST_TMPDIR/gh.log" GH_CHECKS_FILE="$BATS_TEST_TMPDIR/gh-checks"
     : >"$GH_LOG"
 }
 
@@ -268,7 +271,7 @@ GH
 
 @test "pr checks : echecs et attentes listes, verdict, code 1 si un job echoue" {
     setup_gh_log
-    export GH_CHECKS='pass\tlint\thttps://x/1\nfail\ttests (ubuntu)\thttps://x/2\npending\te2e (go)\thttps://x/3\n'
+    printf '%s' 'pass\tlint\thttps://x/1\nfail\ttests (ubuntu)\thttps://x/2\npending\te2e (go)\thttps://x/3\n' >"$GH_CHECKS_FILE"
     PATH="$F/bin:$PATH" run "$RW" pr checks 42
     [ "$status" -eq 1 ]
     grep -q '^pr checks 42 ' "$GH_LOG"
@@ -281,7 +284,7 @@ GH
 
 @test "pr checks : tout vert -> verdict et code 0" {
     setup_gh_log
-    export GH_CHECKS='pass\tlint\thttps://x/1\nskipping\tdeploy\thttps://x/4\n'
+    printf '%s' 'pass\tlint\thttps://x/1\nskipping\tdeploy\thttps://x/4\n' >"$GH_CHECKS_FILE"
     PATH="$F/bin:$PATH" run "$RW" pr checks 42
     [ "$status" -eq 0 ]
     [[ "$output" == *"Tous les checks de la PR #42 sont verts"* ]] || false
