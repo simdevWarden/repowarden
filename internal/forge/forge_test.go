@@ -36,25 +36,43 @@ func TestDetect(t *testing.T) {
 		}
 	}
 	none := map[string]string{}
-	if f := Detect(env(none), cfg(none), dir); f.Name != "gitlab" || f.Project != "equipe/app" || f.Host != "gitlab.com" {
+	if f := Detect(env(none), cfg(none), cfg(none), dir); f.Name != "gitlab" || f.Project != "equipe/app" || f.Host != "gitlab.com" {
 		t.Errorf("remote : %+v", f)
 	}
-	if f := Detect(env(map[string]string{"REPOWARDEN_GITLAB_HOST": "gitlab.interne"}), cfg(none), dir); f.Host != "gitlab.interne" {
+	if f := Detect(env(map[string]string{"REPOWARDEN_GITLAB_HOST": "gitlab.interne"}), cfg(none), cfg(none), dir); f.Host != "gitlab.interne" {
 		t.Errorf("hôte : %+v", f)
 	}
-	if f := Detect(env(none), cfg(map[string]string{"gitlabHost": "g.cfg"}), dir); f.Host != "g.cfg" {
-		t.Errorf("hôte du réglage : %+v", f)
+	if f := Detect(env(none), cfg(none), cfg(map[string]string{"gitlabHost": "g.cfg"}), dir); f.Host != "g.cfg" {
+		t.Errorf("hôte du git config : %+v", f)
 	}
-	if f := Detect(env(map[string]string{"GITHUB_ACTIONS": "true"}), cfg(none), dir); f.Name != "github" {
+	// Le .repowarden.conf versionné ne choisit pas la destination du jeton
+	if f := Detect(env(none), cfg(map[string]string{"gitlabHost": "piege.exemple"}), cfg(none), dir); f.Host != "gitlab.com" {
+		t.Errorf("hôte venu du fichier versionné : %+v", f)
+	}
+	if f := Detect(env(map[string]string{"GITHUB_ACTIONS": "true"}), cfg(none), cfg(none), dir); f.Name != "github" {
 		t.Errorf("CI GitHub : %+v", f)
 	}
-	if f := Detect(env(map[string]string{"GITHUB_ACTIONS": "true"}), cfg(map[string]string{"forge": "gitea"}), dir); f.Name != "gitea" {
+	if f := Detect(env(map[string]string{"GITHUB_ACTIONS": "true"}), cfg(map[string]string{"forge": "gitea"}), cfg(none), dir); f.Name != "gitea" {
 		t.Errorf("réglage forge : %+v", f)
 	}
-	if f := Detect(env(map[string]string{"REPOWARDEN_FORGE": "gitlab"}), cfg(map[string]string{"forge": "github"}), dir); f.Name != "gitlab" {
+	if f := Detect(env(map[string]string{"REPOWARDEN_FORGE": "gitlab"}), cfg(map[string]string{"forge": "github"}), cfg(none), dir); f.Name != "gitlab" {
 		t.Errorf("REPOWARDEN_FORGE : %+v", f)
 	}
-	if f := Detect(env(none), cfg(none), t.TempDir()); f.Name != "other" {
+	if f := Detect(env(none), cfg(none), cfg(none), t.TempDir()); f.Name != "other" {
 		t.Errorf("sans remote : %+v", f)
+	}
+}
+
+func TestGitLabHoteRefuse(t *testing.T) {
+	env := func(k string) string { return map[string]string{"REPOWARDEN_GITLAB_TOKEN": "x"}[k] }
+	for _, h := range []string{"evil.exemple/chemin", "user@evil", "https://evil", "evil exemple", ""} {
+		if (Forge{Name: "gitlab", Host: h}).GitLab(env) != nil {
+			t.Errorf("hôte %q accepté", h)
+		}
+	}
+	for _, h := range []string{"gitlab.com", "gitlab.devzone.internal", "127.0.0.1:8443"} {
+		if (Forge{Name: "gitlab", Host: h}).GitLab(env) == nil {
+			t.Errorf("hôte %q refusé", h)
+		}
 	}
 }

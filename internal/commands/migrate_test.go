@@ -116,3 +116,37 @@ func TestMigrateMRGitLab(t *testing.T) {
 		t.Errorf("MR ouverte : %d %v %q", code, created, f.out.String())
 	}
 }
+
+// Un workflow remplacé par un lien symbolique n'est ni lu ni réécrit : rien n'est écrit hors du dépôt.
+func TestMigrateIgnoreLiensSymboliques(t *testing.T) {
+	f := newFixture(t)
+	outside := filepath.Join(t.TempDir(), "hors-depot.yml")
+	original := "uses: SimBienvenueHoulBoumi/repogarde@v3\n"
+	if err := os.WriteFile(outside, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	repo := filepath.Join(f.dir, "repo")
+	if out, err := exec.Command("git", "init", "-q", repo).CombinedOutput(); err != nil {
+		t.Fatalf("%v : %s", err, out)
+	}
+	if err := os.MkdirAll(filepath.Join(repo, ".github", "workflows"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(repo, ".github", "workflows", "piege.yml")); err != nil {
+		t.Skipf("liens symboliques indisponibles : %v", err)
+	}
+	root := filepath.Join(f.dir, "installation")
+	for _, p := range []string{"bin/repowarden", "hooks/lib/i18n/fr.sh"} {
+		_ = os.MkdirAll(filepath.Dir(filepath.Join(root, p)), 0o700)
+		_ = os.WriteFile(filepath.Join(root, p), nil, 0o600)
+	}
+	f.env["REPOWARDEN_MAJEURE"] = "4"
+	wd, _ := os.Getwd()
+	t.Cleanup(func() { _ = os.Chdir(wd) })
+	if code := f.runIn(repo, root, "migrate"); code != 0 {
+		t.Fatalf("code %d : %s", code, f.err.String())
+	}
+	if data, _ := os.ReadFile(outside); string(data) != original {
+		t.Errorf("fichier hors du dépôt réécrit : %q", data)
+	}
+}

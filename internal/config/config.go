@@ -67,6 +67,15 @@ func (c *Config) Get(key, def string) string {
 	return def
 }
 
+// GetLocal renvoie repowarden.<key> du seul git config (local puis global), jamais du .repowarden.conf versionné :
+// pour un réglage qu'un dépôt cloné ne doit pas pouvoir imposer (destination d'un jeton…).
+func (c *Config) GetLocal(key, def string) string {
+	if v, ok := lookup(key, c.git); ok {
+		return v
+	}
+	return def
+}
+
 func lookup(key string, ls []string) (string, bool) {
 	val, found := "", false
 	k := strings.ToLower(key)

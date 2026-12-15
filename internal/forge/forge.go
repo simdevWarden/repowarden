@@ -8,6 +8,7 @@ package forge
 import (
 	"net/http"
 	"os/exec"
+	"regexp"
 	"strings"
 	"time"
 
@@ -22,8 +23,9 @@ type Forge struct {
 }
 
 // Detect : REPOWARDEN_FORGE, sinon le réglage forge (ou platform), sinon les variables de la CI, sinon l'adresse
-// du remote origin (domaine interne reconnu s'il contient gitlab, gitea…).
-func Detect(getenv func(string) string, cfg func(key, def string) string, dir string) Forge {
+// du remote origin (domaine interne reconnu s'il contient gitlab, gitea…). localCfg ne lit que le git config (local,
+// global) : l'hôte GitLab, destination du jeton, ne vient jamais du .repowarden.conf versionné d'un dépôt cloné.
+func Detect(getenv func(string) string, cfg, localCfg func(key, def string) string, dir string) Forge {
 	name := getenv("REPOWARDEN_FORGE")
 	if name == "" {
 		name = cfg("forge", "")
@@ -59,7 +61,7 @@ func Detect(getenv func(string) string, cfg func(key, def string) string, dir st
 	}
 	f := Forge{Name: name}
 	if name == "gitlab" {
-		for _, h := range []string{getenv("REPOWARDEN_GITLAB_HOST"), getenv("CI_SERVER_HOST"), cfg("gitlabHost", ""), "gitlab.com"} {
+		for _, h := range []string{getenv("REPOWARDEN_GITLAB_HOST"), getenv("CI_SERVER_HOST"), localCfg("gitlabHost", ""), "gitlab.com"} {
 			if h != "" {
 				f.Host = h
 				break
@@ -88,7 +90,7 @@ func ProjectPath(url string) string {
 // REPOWARDEN_GITLAB_INSECURE_HTTP=1), jeton REPOWARDEN_GITLAB_TOKEN ; nil sans jeton.
 func (f Forge) GitLab(getenv func(string) string) *gitlab.Client {
 	token := getenv("REPOWARDEN_GITLAB_TOKEN")
-	if token == "" {
+	if token == "" || !hostPattern.MatchString(f.Host) {
 		return nil
 	}
 	base := getenv("CI_API_V4_URL")
@@ -100,6 +102,10 @@ func (f Forge) GitLab(getenv func(string) string) *gitlab.Client {
 	}
 	return &gitlab.Client{Base: base, Token: token, HTTP: &http.Client{Timeout: 60 * time.Second}}
 }
+
+// hostPattern : nom d'hôte simple, port facultatif ; rien d'autre ne peut composer l'adresse de l'API (chemin,
+// identifiants, schéma) qui reçoit le jeton.
+var hostPattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$`)
 
 func originURL(dir string) string {
 	cmd := exec.Command("git", "remote", "get-url", "origin")

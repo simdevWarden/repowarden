@@ -64,7 +64,7 @@ func migrate(a *app.App, args []string) int {
 		return 1
 	}
 	branch := "chore/migration-repowarden-v" + major
-	f := forge.Detect(a.Getenv, a.Cfg.Get, top)
+	f := forge.Detect(a.Getenv, a.Cfg.Get, a.Cfg.GetLocal, top)
 
 	if pr {
 		if f.Name == "gitlab" {
@@ -187,7 +187,7 @@ func migrate(a *app.App, args []string) int {
 	pushEvent := regexp.MustCompile(`(?m)^  push:`)
 	for _, wf := range workflows() {
 		data, err := os.ReadFile(wf)
-		if err != nil || !bytes.Contains(data, []byte("repowarden/.github/workflows/tickets.yml")) || pushEvent.Match(data) {
+		if err != nil || !isFile(wf) || !bytes.Contains(data, []byte("repowarden/.github/workflows/tickets.yml")) || pushEvent.Match(data) {
 			continue
 		}
 		_ = os.WriteFile(wf, []byte(ticketsOnBlock(string(data))), fileMode(wf))
@@ -314,6 +314,9 @@ func ticketsOnBlock(s string) string {
 // rewrite applique fn à chaque ligne (keep=false : ligne supprimée) et réécrit le fichier s'il a changé ; vrai si
 // changé (reecrire de bin/migrate : sed sans -i, comparé avant d'écrire).
 func rewrite(path string, fn func(string) (string, bool)) bool {
+	if !isFile(path) {
+		return false
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return false
@@ -404,7 +407,9 @@ func exitCode(err error) int {
 
 func exists(p string) bool { _, err := os.Lstat(p); return err == nil }
 
-func isFile(p string) bool { st, err := os.Stat(p); return err == nil && st.Mode().IsRegular() }
+// isFile : fichier ordinaire, jamais un lien symbolique (Lstat) : un workflow remplacé par un lien ne doit pas faire
+// lire ni réécrire un fichier hors du dépôt.
+func isFile(p string) bool { st, err := os.Lstat(p); return err == nil && st.Mode().IsRegular() }
 
 func isDir(p string) bool { st, err := os.Stat(p); return err == nil && st.IsDir() }
 
