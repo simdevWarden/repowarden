@@ -164,9 +164,9 @@ job_release() {
     [ -z "$output" ] || { echo "Liens vers l'ancien propriétaire :"; echo "$output"; return 1; }
     # Ancien dépôt, tous propriétaires (…/repogarde/.github/…, …/repogarde@v3, site) : GitHub
     # ne redirige pas les workflows réutilisables. Seuls l'historique, la doc
-    # de migration et les projets à migrer de ses tests le citent
+    # de migration et les projets à migrer de ses tests (bats et Go) le citent
     ancien="repo""garde"
-    run git grep -n -i -E -e "[A-Za-z0-9_.-]+/$ancien(@|/\.github/)" -e "github\.io/$ancien" -- . ':!CHANGELOG.md' ':!docs/migration-v4*.md' ':!test/migrer.bats'
+    run git grep -n -i -E -e "[A-Za-z0-9_.-]+/$ancien(@|/\.github/)" -e "github\.io/$ancien" -- . ':!CHANGELOG.md' ':!docs/migration-v4*.md' ':!test/migrer.bats' ':!internal/commands/migrate_test.go'
     [ -z "$output" ] || { echo "Chemins vers l'ancien dépôt :"; echo "$output"; return 1; }
 }
 

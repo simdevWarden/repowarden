@@ -180,7 +180,11 @@ GH
     # PR déjà ouverte : rien
     git switch -q main
     : >"$GH_LOG"
-    GH_PR_OPEN=1 run "$MIGRER" --pr
+    # Exportée, pas en préfixe : sous Windows, Git Bash ne transmet au binaire Go (programme natif) que les variables
+    # exportées, et le faux gh ne la verrait pas
+    export GH_PR_OPEN=1
+    run "$MIGRER" --pr
+    unset GH_PR_OPEN
     [ "$status" -eq 0 ]
     [[ "$output" == *"déjà ouverte"* ]] || false
     ! grep -q "^pr create" "$GH_LOG"

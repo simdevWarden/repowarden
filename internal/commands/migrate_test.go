@@ -121,7 +121,7 @@ func TestMigrateMRGitLab(t *testing.T) {
 func TestMigrateIgnoresSymlinks(t *testing.T) {
 	f := newFixture(t)
 	outside := filepath.Join(t.TempDir(), "hors-depot.yml")
-	original := "uses: SimBienvenueHoulBoumi/repogarde@v3\n"
+	original := "uses: exemple/repogarde@v3\n"
 	if err := os.WriteFile(outside, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
