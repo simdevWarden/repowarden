@@ -179,16 +179,16 @@ GH
     [[ "$output" == *"PR de migration ouverte"* ]] || false
     # PR déjà ouverte : rien
     git switch -q main
-    : >"$GH_LOG"
+    echo "--- appel 3" >>"$GH_LOG"
     # Exportée, pas en préfixe : sous Windows, Git Bash ne transmet au binaire Go (programme natif) que les variables
     # exportées, et le faux gh ne la verrait pas
     export GH_PR_OPEN=1
     run "$MIGRER" --pr
     unset GH_PR_OPEN
     # Diagnostic : appels reçus par le faux gh (et la variable qu'il voit) en cas d'échec
-    [ "$status" -eq 0 ] || { echo "--- gh :"; cat "$GH_LOG"; return 1; }
+    [ "$status" -eq 0 ] || { echo "--- gh (GH_LOG=$GH_LOG, gh=$(command -v gh)) :"; cat "$GH_LOG"; return 1; }
     [[ "$output" == *"déjà ouverte"* ]] || false
-    ! grep -q "^pr create" "$GH_LOG"
+    ! sed -n '/^--- appel 3/,$p' "$GH_LOG" | grep -q "^pr create"
     [ "$(git branch --show-current)" = main ]
 }
 
