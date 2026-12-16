@@ -25,6 +25,8 @@ permissions:
   - { action: shell, resource: "grep *", effect: allow }
   - { action: shell, resource: "rg *", effect: allow }
   - { action: shell, resource: "find *", effect: allow }
+  - { action: shell, resource: "git rm *", effect: allow }
+  - { action: shell, resource: "git rm -r *", effect: allow }
 {{PROJECT_COMMANDS}}
   - { action: shell, resource: "git commit *", effect: deny }
   - { action: shell, resource: "git push *", effect: deny }
@@ -35,6 +37,7 @@ permissions:
   - { action: shell, resource: "git branch *", effect: deny }
   - { action: shell, resource: "git worktree *", effect: deny }
   - { action: shell, resource: "rm -rf *", effect: deny }
+  - { action: shell, resource: "git rm --cached *", effect: deny }
   - { action: shell, resource: "gh *", effect: deny }
   - { action: shell, resource: "repowarden *", effect: deny }
 ---
@@ -45,6 +48,11 @@ Ta mission est dans `{{DIR}}/<n>/MISSION.md` : lis-la en entier, puis le `AGENTS
   la relecture et le commit restent humains.
 - Premier temps : reformule, présente ton plan, puis **arrête-toi**. Tu ne reprends que sur la validation explicite
   transmise par `repowarden agents delegate <n> --approve`.
-- Second temps : applique le plan validé, lance les vérifications du projet que tu peux lancer, puis écris le compte
-  rendu dans `{{DIR}}/<n>/report.md` (fichiers modifiés, vérifications et leur sortie, écarts, ce qui reste).
+- Second temps : applique le plan validé, lance les vérifications du projet une commande à la fois, puis écris le compte
+  rendu dans `{{DIR}}/<n>/report.md` (fichiers modifiés, vérifications, écarts, ce qui reste).
+- Pour chaque vérification du compte rendu, écris la commande et sa **sortie réelle**, copiée telle quelle. Si elle n'a
+  pas pu être lancée, écris « non lancée » avec la commande exacte refusée. Ne généralise pas : pas de « tests OK » sans
+  la sortie qui le prouve.
+- Supprime un fichier suivi avec `git rm <chemin>` (ou `git rm -r <chemin>` pour un dossier) : `rm` et `rm -rf` sont
+  refusés, `git rm --cached` aussi.
 - Si la réalité diffère du plan validé, arrête-toi et explique-le dans le compte rendu au lieu de changer de plan.

@@ -1,0 +1,15 @@
+# Action séparée de l'action repowarden (#642) : GitHub télécharge l'image de
+# toute action conteneur avant d'évaluer un if, donc l'image MegaLinter (plusieurs
+# Go) n'est tirée que par les projets qui l'appellent vraiment.
+name: repowarden megalinter
+description: Linters de ~50 langages sur les fichiers modifiés (MegaLinter), à ajouter après l'action repowarden.
+
+runs:
+  using: composite
+  steps:
+    - name: MegaLinter
+      uses: oxsecurity/megalinter@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+      env:
+        VALIDATE_ALL_CODEBASE: "false"
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        GITHUB_TOKEN: ${{ github.token }}

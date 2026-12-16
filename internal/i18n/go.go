@@ -56,6 +56,8 @@ var goMessages = map[string]map[string]string{
 		"delegate.model_skipped":     "Modèle %s écarté (code %s), essai avec %s.",
 		"delegate.all_models_failed": "Aucun modèle n'a abouti : journal %s",
 		"delegate.bad_model":         "Modèle attendu après --model (format fournisseur/modèle).",
+		"delegate.bilan":             "Bilan du shell : %s commande(s) réussie(s), %s refusée(s).",
+		"delegate.bilan_missing":     "Commande du projet jamais lancée : %s",
 	},
 	"en": {
 		"help.agents_delegate": "       repowarden agents delegate <n> [--approve | --status | --clean]\n" +
@@ -109,5 +111,7 @@ var goMessages = map[string]map[string]string{
 		"delegate.model_skipped":     "Model %s skipped (code %s), trying %s.",
 		"delegate.all_models_failed": "No model succeeded: log %s",
 		"delegate.bad_model":         "Model expected after --model (format provider/model).",
+		"delegate.bilan":             "Shell summary: %s succeeded command(s), %s refused.",
+		"delegate.bilan_missing":     "Project command never run: %s",
 	},
 }
