@@ -78,6 +78,7 @@ repowarden ticket <n>                      # branche du ticket, si ce n'est pas 
 repowarden agents delegate <n>             # l'agent lit le ticket et présente son plan : rien n'est modifié
 repowarden agents delegate <n> --approve   # ta validation : il applique le plan, puis les vérifications tournent
 repowarden agents delegate <n> --status    # état ; --clean retire l'espace isolé
+repowarden agents delegate <n> --model fournisseur/modèle   # impose un modèle pour cette délégation
 ```
 
 - **Préalables** : ticket ouvert, label `validé`, commentaire « Conception retenue » d'un mainteneur, branche du ticket
@@ -91,6 +92,17 @@ repowarden agents delegate <n> --status    # état ; --clean retire l'espace iso
   repowarden, pas par l'agent, et leur sortie est gardée.
 - **Après** : relis (`git -C .git/repowarden/delegations/<n>/work diff`), puis `repowarden cc` dans l'espace isolé,
   push et PR, comme pour un travail fait à la main.
+- **Modèles** : `delegateModels` (`.repowarden.conf`) est une liste ordonnée de modèles opencode au format
+  `fournisseur/modèle`, séparés par des virgules (par exemple les modèles de `~/.config/opencode/opencode.jsonc`).
+  Chaque nouvelle délégation prend le modèle suivant en tourniquet : l'index du dernier modèle utilisé est gardé dans
+  `.git/repowarden/delegations/rotation`, partagé par toutes les délégations du dépôt (index absent ou corrompu : on
+  repart du début). Le modèle retenu est écrit dans `.git/repowarden/delegations/<n>/model` et **repris tel quel par
+  `--approve`** (même session) : `--status` l'affiche. `--model fournisseur/modèle` impose un modèle pour une
+  délégation, hors tourniquet. Liste vide ou absente : aucun `--model` n'est passé, comportement inchangé.
+- **Échec d'un modèle** (premier temps seulement) : code non nul, ou aucune session dans la sortie. Le modèle suivant
+  est tenté, au plus une fois par modèle ; chaque essai est noté dans `journal.log` avec son modèle et son code, et le
+  premier temps affiche le modèle utilisé et les modèles écartés. Si tous échouent, erreur avec le journal. Au second
+  temps (`--approve`), pas de changement de modèle : l'échec est rendu tel quel, avec le journal.
 
 ## Vérificateur : `repowarden guard`
 
