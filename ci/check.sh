@@ -97,6 +97,12 @@ check_commits() {
     local sha email subject bad=0 count=0 bot=""
     is_bot_branch "$(detect_branch)" && bot=1
     if [ -z "$BASE" ]; then info_t ci.check.2; return 0; fi
+    # PR de livraison (intégration → principale) : ses commits ont déjà été vérifiés sur leur propre PR à leur entrée
+    # dans la branche d'intégration ; les revérifier ici bloquerait toutes les livraisons suivantes pour un seul
+    # message non conforme déjà intégré, sans correction possible sans réécrire l'historique (#654). Seuls le titre
+    # (message du commit de fusion) et les signatures d'agents restent vérifiés.
+    local range="$BASE..HEAD"
+    [ "${PR_NATURE:-}" = livraison ] && range="HEAD..HEAD"
     # Séparateur 0x1f (non blanc) : un champ vide ne décale pas les suivants
     while IFS=$'\x1f' read -r sha email subject; do
         [ -n "$sha" ] || continue
@@ -106,7 +112,7 @@ check_commits() {
             ci_error_t "$REPLY" "${sha:0:7}" "$subject"
             bad=1
         fi
-    done < <(git log --no-merges --format='%H%x1f%ae%x1f%s' "$BASE..HEAD")
+    done < <(git log --no-merges --format='%H%x1f%ae%x1f%s' "$range")
     # Agents IA : ni auteur ni committer, ni signature (messages, description
     # de PR qui devient le message du commit en squash)
     if agents_refused; then
@@ -327,6 +333,8 @@ echo_t ci.check.24 "${BASE:-aucune (historique complet)}" "$CHECKS"
 # PR partant de main ou de develop : ses vérifications s'accrochent au commit
 # de cette branche persistante, qui ne doit jamais apparaître en rouge
 persistent_pr_r "$(detect_branch)" "$(detect_target)"
+# Nature retenue pour les vérifications (check_commits : pas de revérification des commits d'une livraison)
+PR_NATURE="$REPLY"
 case "$REPLY" in
     inversee)
         # Sans objet (develop → branche de ticket, main → autre que develop) :
