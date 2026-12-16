@@ -82,14 +82,17 @@ repowarden agents delegate <n> --model provider/model   # force a model for this
 ```
 
 - **Prerequisites**: open ticket, `validé` label, a « Conception retenue » comment from a maintainer, ticket branch on
-  `origin`. The agent's mission (`MISSION.md`) is built from the ticket and that design.
+  `origin`. The agent's mission (`MISSION.md`) is built from the ticket and that design; it lists the allowed commands
+  and reminds that a refusal only concerns the refused command.
 - **Isolated workspace**: a Git worktree in `.git/repowarden/delegations/<n>/work`, on the ticket branch. Your working
   tree is untouched; the plan, session, log and checks are kept next to it.
 - **Bounded agent**: versioned template `hooks/agents/opencode-delegate.md`. Everything is denied except reading,
-  editing inside the isolated workspace, read-only Git commands and the project's commands (`delegateCommands` in
-  `.repowarden.conf`); `git commit`, `git push`, branch changes, `gh` and `rm -rf` always stay denied.
+  editing inside the isolated workspace, read-only Git commands, `git rm <path>` / `git rm -r <path>` and the project's
+  commands (`delegateCommands` in `.repowarden.conf`); `git commit`, `git push`, branch changes, `gh`, `rm -rf` and
+  `git rm --cached` always stay denied.
 - **Approval**: without `--approve`, nothing is changed. The checks (`delegateVerify`) are run by repowarden, not by
-  the agent, and their output is kept.
+  the agent, and their output is kept. After the second step, repowarden shows the summary of `shell` calls in the log
+  (succeeded/refused) and warns for every `delegateCommands` pattern never run.
 - **Afterwards**: review (`git -C .git/repowarden/delegations/<n>/work diff`), then `repowarden cc` in the isolated
   workspace, push and PR, as for work done by hand.
 - **Models**: `delegateModels` (`.repowarden.conf`) is an ordered list of opencode models in `provider/model` format,

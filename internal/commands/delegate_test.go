@@ -3,6 +3,7 @@ package commands
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -401,5 +402,83 @@ func TestDelegateModelNoFallbackOnApprove(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(log), "\n")
 	if len(lines) != 2 {
 		t.Errorf("repli inattendu au approve, appels=%d:\n%s", len(lines), log)
+	}
+}
+
+func TestDelegateMissionCommands(t *testing.T) {
+	f := newDelegateFixture(t)
+	if code := f.run("12"); code != 0 {
+		t.Fatalf("plan : code %d\n%s%s", code, f.out.String(), f.err.String())
+	}
+	mission := read(filepath.Join(f.dir(), "MISSION.md"))
+	for _, want := range []string{
+		"## Commandes autorisées", "git rm <chemin>", "git rm -r <chemin>",
+		"`go *`", "`gofmt *`", "une commande à la fois", "`|`", "`&&`", "`||`", "`;`",
+		"ne jamais conclure que le shell est fermé", "vérifications du projet", "recopier dans le compte rendu",
+	} {
+		if !strings.Contains(mission, want) {
+			t.Errorf("mission sans %q :\n%s", want, mission)
+		}
+	}
+	for _, unwanted := range []string{"`bash *`", "`curl *`", "`/bin/sh -c *`"} {
+		if strings.Contains(mission, unwanted) {
+			t.Errorf("motif dangereux dans la mission : %s", unwanted)
+		}
+	}
+}
+
+func TestDelegateAgentDeleteRules(t *testing.T) {
+	f := newDelegateFixture(t)
+	if code := f.run("12"); code != 0 {
+		t.Fatalf("plan : code %d\n%s%s", code, f.out.String(), f.err.String())
+	}
+	agent := read(filepath.Join(f.repo, ".git", "repowarden", "delegations", ".opencode", "agents", "repowarden-delegate.md"))
+	for _, want := range []string{
+		`resource: "git rm *", effect: allow`,
+		`resource: "git rm -r *", effect: allow`,
+		`resource: "git rm --cached *", effect: deny`,
+		`resource: "rm -rf *", effect: deny`,
+		"Supprime un fichier suivi avec `git rm",
+		// Fidélité du compte rendu : sortie réelle ou « non lancée » avec la commande refusée.
+		"sortie réelle", "« non lancée »",
+	} {
+		if !strings.Contains(agent, want) {
+			t.Errorf("modèle d'agent sans %q :\n%s", want, agent)
+		}
+	}
+	allow, deny := strings.Index(agent, `resource: "git rm *", effect: allow`), strings.Index(agent, `resource: "git rm --cached *", effect: deny`)
+	if allow < 0 || deny < allow {
+		t.Errorf("refus git rm --cached après l'autorisation attendu : allow=%d deny=%d", allow, deny)
+	}
+}
+
+func TestDelegateBilan(t *testing.T) {
+	f := newDelegateFixture(t)
+	journal := filepath.Join(f.dir(), "journal.log")
+	if err := os.MkdirAll(filepath.Dir(journal), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	event := func(cmd, status string) string {
+		return fmt.Sprintf(`{"type":"tool_use","part":{"type":"tool","tool":"shell","state":{"status":%q,"input":{"command":%q}}}}`+"\n", status, cmd)
+	}
+	data := event("go test ./...", "completed") + event("go vet ./...", "error") +
+		event("pwd && ls -la", "error") +
+		`{"type":"tool_use","part":{"type":"tool","tool":"read","state":{"status":"completed","input":{"path":"x"}}}}` + "\n"
+	if err := os.WriteFile(journal, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, err := app.New(app.Options{Dir: f.repo, Getenv: os.Getenv, Out: &f.out, Err: &f.err})
+	if err != nil {
+		t.Fatal(err)
+	}
+	delegateBilan(a, newDelegation(filepath.Join(f.repo, ".git"), "12"))
+	out := f.out.String() + f.err.String()
+	for _, want := range []string{"1 commande(s) réussie(s), 2 refusée(s)", "gofmt *"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("bilan sans %q :\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "Commande du projet jamais lancée : go *") {
+		t.Errorf("avertissement pour une commande pourtant lancée :\n%s", out)
 	}
 }
