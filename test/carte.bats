@@ -4,7 +4,8 @@
 
 load helpers
 
-RW="$BATS_TEST_DIRNAME/../bin/repowarden"
+# Point d'entrée testé : binaire Go (REPOWARDEN_TEST_BIN, CI), sinon le script bash
+RW="${REPOWARDEN_TEST_BIN:-$BATS_TEST_DIRNAME/../bin/repowarden}"
 CARTE=.repowarden/carte/carte.json
 
 setup() {

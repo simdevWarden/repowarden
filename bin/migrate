@@ -2,7 +2,8 @@
 # Passage de repogarde à repowarden dans le projet courant (docs/migration-v4.md) :
 #   repowarden migrate           applique la migration dans l'arbre de travail
 #   repowarden migrate --pr      sur une branche chore/migration-repowarden-vN :
-#                               commit, push et PR (rien si une PR est ouverte)
+#                               commit, push et PR, ou MR sur GitLab (rien si
+#                               une PR/MR est ouverte)
 #   repowarden migrate --hooks   déplace aussi les hooks lefthook résiduels de
 #                               .git/hooks dans .git/hooks-lefthook/
 # Configuration (.repowarden.conf, .repowarden/), workflows (uses: vers le
@@ -37,10 +38,24 @@ MAJEURE="$REPLY"
 [[ "$MAJEURE" =~ ^[1-9][0-9]*$ ]] || { err_t mig.no_major "$MAJEURE"; exit 1; }
 BRANCHE="chore/migration-repowarden-v$MAJEURE"
 
+# PR (GitHub) ou MR (GitLab) de migration déjà ouverte pour $BRANCHE ?
+pr_ouverte() {
+    if [ "$FORGE" = gitlab ]; then
+        forge_get "projects/$FORGE_PROJECT/merge_requests?state=opened&source_branch=$(printf '%s' "$BRANCHE" | sed 's|/|%2F|g')" 2>/dev/null || return 1
+        [ "$(jq 'length' <<<"$REPLY")" != 0 ]
+    else
+        [ -n "$(gh pr list --head "$BRANCHE" --state open --json number --jq '.[].number' 2>/dev/null)" ]
+    fi
+}
+
 if [ -n "$PR" ]; then
-    command -v gh >/dev/null || { err_t bot.no_gh; exit 1; }
+    if [ "$FORGE" = gitlab ]; then
+        forge_ready || exit 1
+    else
+        command -v gh >/dev/null || { err_t bot.no_gh; exit 1; }
+    fi
     [ -z "$(git status --porcelain)" ] || { err_t mig.dirty; exit 1; }
-    if [ -n "$(gh pr list --head "$BRANCHE" --state open --json number --jq '.[].number' 2>/dev/null)" ]; then
+    if pr_ouverte; then
         info_t mig.pr_open "$BRANCHE"
         exit 0
     fi
@@ -199,5 +214,16 @@ git push -q -u origin "$BRANCHE"
 t mig.pr_body
 corps="$REPLY"
 t mig.pr_after
-gh pr create --head "$BRANCHE" --title "chore(migration): $sujet" --body "$corps"$'\n\n'"$REPLY" >/dev/null
+if [ "$FORGE" = gitlab ]; then
+    # Textes encodés (curl --data-urlencode) : & et = du corps restent du texte
+    apres="$REPLY"
+    forge_default_branch_r
+    forge_post "projects/$FORGE_PROJECT/merge_requests" \
+        --data-urlencode "title=chore(migration): $sujet" \
+        --data-urlencode "description=$corps"$'\n\n'"$apres" \
+        --data-urlencode "source_branch=$BRANCHE" --data-urlencode "target_branch=$REPLY" \
+        -d remove_source_branch=true >/dev/null
+else
+    gh pr create --head "$BRANCHE" --title "chore(migration): $sujet" --body "$corps"$'\n\n'"$REPLY" >/dev/null
+fi
 ok_t mig.pr_created "$BRANCHE"

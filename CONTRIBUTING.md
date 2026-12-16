@@ -30,6 +30,27 @@ make && mkdir -p ~/bash32 && cp bash ~/bash32/
 PATH="$HOME/bash32:$PATH" bats test/<fichier>.bats   # bats suit le bash du PATH
 ```
 
+## Version Go (migration en cours, ticket #627)
+
+repowarden passe de bash à Go par étapes. Le binaire `repowarden` (`cmd/repowarden`) exécute les commandes déjà
+portées et confie les autres au point d'entrée bash `bin/repowarden`, avec les mêmes arguments, entrées, sorties et
+code de retour : l'usage ne change à aucune étape.
+
+- **Distribution** : le paquet npm embarque un binaire par plateforme (`dist/`, construit à la publication par
+  `go run ./tools/dist`) ; `bin/repowarden.js` lance celui de la machine, ou le point d'entrée bash s'il n'y en a pas.
+- **Source unique des textes** : les catalogues `hooks/lib/i18n/*.sh`, lus par bash et par Go (test de parité).
+- **Tests** : `go vet ./... && go test ./...` (CI : Linux, macOS, Windows) ; les tests bats restent le contrat de bout
+  en bout jusqu'au portage de chaque commande.
+
+```bash
+go test ./...                    # tests Go
+go run ./tools/dist              # binaires de toutes les plateformes dans dist/
+node bin/repowarden.js --version # comme après npm install -g
+go build -o dist/repowarden ./cmd/repowarden && REPOWARDEN_TEST_BIN=$PWD/dist/repowarden bats test/   # bats contre le binaire Go (CI)
+```
+
+Commandes portées : `run list|rerun`, `pr label|checks|body`, `ticket comment|label`, `bot` (GitHub et GitLab), `migrate` (et leurs anciens noms `run-list`…).
+
 ## Conventions
 
 - **Branches** : `<type>/<sujet>` (`feat/helm-unittest`, `fix/windows-paths`).

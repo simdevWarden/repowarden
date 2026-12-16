@@ -21,7 +21,43 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: shellcheck
-        run: shellcheck bin/* ci/*.sh ci/tickets/*.sh hooks/pre-commit hooks/prepare-commit-msg hooks/commit-msg hooks/pre-push hooks/post-checkout hooks/post-merge hooks/lib/*.sh hooks/lib/i18n/*.sh hooks/lang/*.sh install.sh
+        # bin/*.js : lanceur npm (Node), hors shellcheck
+        run: |
+          shopt -s extglob
+          shellcheck bin/!(*.js) ci/*.sh ci/tickets/*.sh hooks/pre-commit hooks/prepare-commit-msg hooks/commit-msg hooks/pre-push hooks/post-checkout hooks/post-merge hooks/lib/*.sh hooks/lib/i18n/*.sh hooks/lang/*.sh install.sh
+
+  # Version Go de repowarden (ticket #627) : format, analyse, tests sur les trois systèmes ; construction croisée
+  # de toutes les plateformes publiées sur npm (tools/dist)
+  go:
+    name: go (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Format
+        if: runner.os == 'Linux'
+        # test/e2e : exemples volontairement fautifs (module à part)
+        run: |
+          mal="$(gofmt -l cmd internal tools assets.go)"
+          [ -z "$mal" ] || { echo "::error::gofmt à appliquer : $mal"; exit 1; }
+      - name: Analyse
+        run: go vet ./...
+      - name: Tests
+        env:
+          REPOWARDEN_DIST_TEST: ${{ runner.os == 'Linux' && '1' || '' }}
+        # -race demande cgo : Linux et macOS seulement
+        run: go test ${{ runner.os != 'Windows' && '-race' || '' }} ./...
 
   tests:
     name: tests (${{ matrix.os }})
@@ -42,6 +78,13 @@ jobs:
         env:
           BATS_TEST_TIMEOUT: "300" # une boucle infinie échoue au lieu de bloquer la CI
         run: bats --print-output-on-failure test/
+      # bin/bot et bin/migrate (bash) servent encore au workflow réutilisable bot.yml : leurs tests passent aussi par
+      # eux, la suite ci-dessus passant par le binaire Go (ticket #627)
+      - name: Tests des scripts bash encore utilisés par les workflows
+        env:
+          BATS_TEST_TIMEOUT: "300"
+          REPOWARDEN_TEST_BIN: ""
+        run: bats --print-output-on-failure test/bot.bats test/migrer.bats
 
   # Windows : créer un processus y coûte ~20-50 ms (émulation de fork par Git
   # Bash) contre ~1 ms ailleurs ; les tests sont donc répartis en parallèle.

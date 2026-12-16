@@ -4,7 +4,8 @@
 
 load helpers
 
-RW="$BATS_TEST_DIRNAME/../bin/repowarden"
+# Point d'entrée testé : binaire Go (REPOWARDEN_TEST_BIN, CI), sinon le script bash
+RW="${REPOWARDEN_TEST_BIN:-$BATS_TEST_DIRNAME/../bin/repowarden}"
 MODELE="$BATS_TEST_DIRNAME/../hooks/agents/repowarden-garde.js"
 MODELE_V2="$BATS_TEST_DIRNAME/../hooks/agents/repowarden-garde-v2.js"
 

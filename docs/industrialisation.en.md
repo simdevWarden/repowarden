@@ -171,6 +171,25 @@ Then *Actions → bot → Run workflow*, with the `dry-run` box to see what woul
 
 **Safeguards**: the App key only exists in the control repository, and the workflow only runs from its default branch. The App has no exception in the rulesets. An error on one project (GitHub details in the report) does not stop the others.
 
+**GitLab projects** (gitlab.com or a self-hosted instance): the same bot, `--forge gitlab`. Same adoption
+(`.repowarden.conf`), same `bot` key, same report.
+
+```bash
+export REPOWARDEN_GITLAB_HOST=gitlab.example.org      # default: gitlab.com
+export REPOWARDEN_GITLAB_TOKEN=…                      # api scope, Maintainer of the managed projects
+repowarden bot --forge gitlab [--group team] [--dry-run] --rapport report.md
+REPOWARDEN_BOT_REPORT_PROJECT=team/control repowarden bot report --forge gitlab report.md
+```
+
+- Projects: those of the `--group` group (subgroups included), otherwise those where the token is Maintainer;
+  archived and empty projects excluded.
+- Protection (`auto` mode): default branch protected (push: maintainers; merge: developers; never force-push);
+  merge only with a successful pipeline and all discussions resolved; source branch deleted after merge. A
+  different protection is replaced.
+- Migration: MR opened by `repowarden migrate --pr` (nothing if a migration MR is open).
+- The token is never written to the clones or displayed: git reads it from the environment.
+- Push rules (branch and message regex) are GitLab Premium only: not managed.
+
 ### GitLab
 
 - *Settings → Repository → Protected branches*: `main` → *Allowed to push: No one*, *Allowed to merge: Developers*
