@@ -392,6 +392,20 @@ setup() {
     [ "$status" -ne 0 ]
 }
 
+@test "ci : PR de livraison -> commits deja integres non reverifies, titre verifie (#654)" {
+    git config repowarden.integrationBranch develop
+    # un message non conforme deja entre dans develop (squash par l'interface)
+    git commit -q --no-verify --allow-empty -m "Main (#33)"
+    REPOWARDEN_BRANCH=develop REPOWARDEN_TARGET=main REPOWARDEN_PR_TITLE="chore(release): v1.2.0" run "$CHECK" commits
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    # le titre de la livraison reste verifie
+    REPOWARDEN_BRANCH=develop REPOWARDEN_TARGET=main REPOWARDEN_PR_TITLE="Release" run "$CHECK" commits
+    [ "$status" -ne 0 ]
+    # une PR de travail avec ce commit reste refusee
+    REPOWARDEN_TARGET=develop REPOWARDEN_PR_TITLE="fix: correctif" run "$CHECK" commits
+    [ "$status" -ne 0 ]
+}
+
 @test "ci : sans integrationBranch, toute cible acceptee" {
     REPOWARDEN_TARGET=develop run "$CHECK" branch
     [ "$status" -eq 0 ]
