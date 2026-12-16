@@ -45,7 +45,7 @@ jobs:
 |---|---|---|
 | `checks` | `commits branch secrets format tests deadcode comments` | vérifications lancées |
 | `strict` | `false` | un outil de formatage / test absent fait échouer |
-| `megalinter` | `false` | lance aussi MegaLinter |
+| `megalinter` | `false` | déprécié : affiche seulement un avertissement, voir [MegaLinter](#megalinter) |
 | `fix-pr` | `false` | sur une PR : recible une PR mal visée (flux `integrationBranch`, doublon fermé) et remplace un titre non conforme, puis vérifie avec les valeurs corrigées ; demande `permissions: pull-requests: write` |
 | `gitleaks-version` | `8.30.1` | version installée (somme SHA-256 vérifiée) |
 | `actionlint-version` | `1.7.12` | version installée pour vérifier les workflows |
@@ -74,7 +74,14 @@ Sur le poste, un outil absent est ignoré. En CI avec `strict`, il fait **échou
 
 ## MegaLinter
 
-Les linters (ESLint, Checkstyle, golangci-lint…) sont délégués à [MegaLinter](https://megalinter.io) plutôt que réimplémentés : `megalinter: true` (GitHub) ou `REPOWARDEN_MEGALINTER: "true"` (GitLab). Seuls les fichiers modifiés sont analysés ; configuration dans le `.mega-linter.yml` du projet.
+L'entrée `megalinter` est **dépréciée** : avec `true`, elle affiche seulement un avertissement, sans rien lancer. MegaLinter est désormais une **action séparée**, à ajouter après l'action repowarden :
+
+```yaml
+- uses: simdevWarden/repowarden@v4
+- uses: simdevWarden/repowarden/megalinter@v4   # après l'étape ci-dessus
+```
+
+Les linters (ESLint, Checkstyle, golangci-lint…) sont délégués à [MegaLinter](https://megalinter.io) plutôt que réimplémentés. Seuls les fichiers modifiés sont analysés ; configuration dans le `.mega-linter.yml` du projet. Sur GitLab, l'option reste `REPOWARDEN_MEGALINTER: "true"` dans le template.
 
 ## Règles côté serveur
 

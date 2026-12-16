@@ -5,7 +5,7 @@
 #       fetch-depth: 0
 #   - uses: simdevWarden/repowarden@v4
 name: repowarden
-description: Vérifie messages de commit, nom de branche, secrets, formatage et tests des projets touchés ; linters via MegaLinter en option.
+description: Vérifie messages de commit, nom de branche, secrets, formatage et tests des projets touchés ; linters via l'action séparée megalinter.
 author: SimBienvenueHoulBoumi
 
 inputs:
@@ -28,7 +28,9 @@ inputs:
       Demande « permissions: pull-requests: write ». Ignoré pour les PR de forks.
     default: "false"
   megalinter:
-    description: "true : lance aussi MegaLinter (linters de ~50 langages, fichiers modifiés). Linux uniquement."
+    description: >-
+      "true" : affiche seulement un avertissement (déprécié) — MegaLinter est
+      désormais l'action séparée simdevWarden/repowarden/megalinter.
     default: "false"
 
 runs:
@@ -92,12 +94,12 @@ runs:
         FORCE_COLOR: "1" # charte visuelle dans les logs
       run: bash "$GITHUB_ACTION_PATH/ci/check.sh"
 
-    # Linters : délégués à MegaLinter plutôt que réimplémentés. Configuration
-    # éventuelle dans le .mega-linter.yml du projet.
-    - name: MegaLinter
+    # MegaLinter n'est plus une étape de cette action : GitHub télécharge l'image
+    # de toute action conteneur avant d'évaluer le if, même désactivée (disque
+    # plein du runner, #642). Seul un avertissement reste, en anglais et en français.
+    - name: MegaLinter (déprécié)
       if: inputs.megalinter == 'true'
-      uses: oxsecurity/megalinter@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
-      env:
-        VALIDATE_ALL_CODEBASE: "false"
-        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        GITHUB_TOKEN: ${{ github.token }}
+      shell: bash
+      run: |
+        echo "::warning::MegaLinter is now a separate action: add the step \`uses: simdevWarden/repowarden/megalinter@v4\` after this one; no MegaLinter analysis was run."
+        echo "::warning::MegaLinter est désormais une action séparée : ajoutez l'étape \`uses: simdevWarden/repowarden/megalinter@v4\` après celle-ci ; aucune analyse MegaLinter n'a été lancée."
