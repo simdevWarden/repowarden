@@ -116,8 +116,25 @@ func fakeGh(args []string) int {
 // fakeOpencode : premier temps (sans --session) : une session et un plan, rien de modifié ; second temps
 // (--session) : un fichier modifié dans le dossier courant et le compte rendu écrit là où le message le demande.
 // FAKE_OPENCODE_EXIT : code de sortie imposé.
+// FAKE_OPENCODE_FAIL_MODEL : modèles (séparés par virgule) pour lesquels la commande échoue (code 3), pour simuler
+// un modèle indisponible et exercer le repli. FAKE_OPENCODE_NO_SESSION : modèle qui répond sans session (code 0),
+// pour simuler une sortie inexploitable et exercer le repli là aussi.
 func fakeOpencode(args []string) int {
 	fakeLog("opencode", args)
+	model := ""
+	for i, a := range args {
+		if a == "--model" && i+1 < len(args) {
+			model = args[i+1]
+		}
+	}
+	if fail := os.Getenv("FAKE_OPENCODE_FAIL_MODEL"); fail != "" {
+		for _, m := range strings.Split(fail, ",") {
+			if strings.TrimSpace(m) == model && model != "" {
+				fmt.Fprintln(os.Stderr, "échec simulé modèle")
+				return 3
+			}
+		}
+	}
 	if code := os.Getenv("FAKE_OPENCODE_EXIT"); code != "" {
 		fmt.Fprintln(os.Stderr, "échec simulé")
 		var n int
@@ -132,6 +149,10 @@ func fakeOpencode(args []string) int {
 	}
 	msg := args[len(args)-1]
 	if !resumed {
+		if ns := os.Getenv("FAKE_OPENCODE_NO_SESSION"); ns != "" && ns == model {
+			fmt.Println(`{"type":"text","part":{"type":"text","text":"Plan sans session"}}`)
+			return 0
+		}
 		fmt.Println(`{"type":"step_start","sessionID":"ses_test"}`)
 		fmt.Println(`{"type":"text","sessionID":"ses_test","part":{"type":"text","text":"Plan : 1. écrire change.txt"}}`)
 		return 0

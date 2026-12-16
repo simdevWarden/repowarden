@@ -78,6 +78,7 @@ repowarden ticket <n>                      # ticket branch, if not done yet
 repowarden agents delegate <n>             # the agent reads the ticket and presents its plan: nothing is changed
 repowarden agents delegate <n> --approve   # your approval: it applies the plan, then the checks run
 repowarden agents delegate <n> --status    # state; --clean removes the isolated workspace
+repowarden agents delegate <n> --model provider/model   # force a model for this delegation
 ```
 
 - **Prerequisites**: open ticket, `validé` label, a « Conception retenue » comment from a maintainer, ticket branch on
@@ -91,6 +92,17 @@ repowarden agents delegate <n> --status    # state; --clean removes the isolated
   the agent, and their output is kept.
 - **Afterwards**: review (`git -C .git/repowarden/delegations/<n>/work diff`), then `repowarden cc` in the isolated
   workspace, push and PR, as for work done by hand.
+- **Models**: `delegateModels` (`.repowarden.conf`) is an ordered list of opencode models in `provider/model` format,
+  separated by commas (for instance the models from `~/.config/opencode/opencode.jsonc`). Each new delegation takes the
+  next model in round-robin order: the index of the last model used is kept in
+  `.git/repowarden/delegations/rotation`, shared by all delegations of the repository (missing or corrupt index: start
+  again from the beginning). The chosen model is written to `.git/repowarden/delegations/<n>/model` and **reused as is
+  by `--approve`** (same session): `--status` shows it. `--model provider/model` forces a model for one delegation,
+  outside the round-robin. Empty or absent list: no `--model` is passed, behaviour unchanged.
+- **Model failure** (first step only): non-zero code, or no session in the output. The next model is tried, at most once
+  per model; every attempt is recorded in `journal.log` with its model and code, and the first step shows the used
+  model and the discarded ones. If all fail, an error with the log. At the second step (`--approve`), no model change:
+  the failure is returned as is, with the log.
 
 ## Checker: `repowarden guard`
 

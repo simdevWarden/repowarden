@@ -3,6 +3,7 @@ package commands
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -47,6 +48,7 @@ type delegation struct {
 	applied string // marqueur : plan appliqué
 	verify  string // sortie des vérifications
 	code    string // code de retour des vérifications
+	model   string // modèle opencode retenu pour cette délégation
 }
 
 func newDelegation(common, n string) delegation {
@@ -57,7 +59,7 @@ func newDelegation(common, n string) delegation {
 		mission: filepath.Join(dir, "MISSION.md"), plan: filepath.Join(dir, "plan.md"),
 		session: filepath.Join(dir, "session"), journal: filepath.Join(dir, "journal.log"),
 		applied: filepath.Join(dir, "applied"), verify: filepath.Join(dir, "verify.log"),
-		code: filepath.Join(dir, "verify.code"),
+		code: filepath.Join(dir, "verify.code"), model: filepath.Join(dir, "model"),
 	}
 }
 
@@ -73,8 +75,9 @@ func delegate(a *app.App, args []string) int {
 		}
 		return 0
 	}
-	n, mode, force := "", "plan", false
-	for _, arg := range args {
+	n, mode, force, modelFlag := "", "plan", false, ""
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
 		switch arg {
 		case "--approve":
 			mode = "approve"
@@ -84,6 +87,13 @@ func delegate(a *app.App, args []string) int {
 			mode = "clean"
 		case "--force":
 			force = true
+		case "--model":
+			if i+1 >= len(args) || strings.TrimSpace(args[i+1]) == "" {
+				a.Error("delegate.bad_model")
+				return 1
+			}
+			i++
+			modelFlag = strings.TrimSpace(args[i])
 		default:
 			if n != "" || !digits.MatchString(strings.TrimPrefix(arg, "#")) {
 				a.Error("install.unknown_arg", arg)
@@ -114,7 +124,7 @@ func delegate(a *app.App, args []string) int {
 	case "approve":
 		return delegateApprove(a, d)
 	}
-	return delegatePlan(a, d)
+	return delegatePlan(a, d, modelFlag)
 }
 
 // opencodeBin : REPOWARDEN_OPENCODE (tests, installation particulière), sinon opencode dans PATH.
@@ -163,7 +173,7 @@ func (t ticketInfo) validated() bool {
 	return false
 }
 
-func delegatePlan(a *app.App, d delegation) int {
+func delegatePlan(a *app.App, d delegation, modelFlag string) int {
 	if isFile(d.plan) {
 		a.Info("delegate.already_planned", d.n, d.plan)
 		return 0
@@ -238,14 +248,51 @@ func delegatePlan(a *app.App, d delegation) int {
 	msg := "Mission : ticket #" + d.n + " (fichier joint " + d.mission + "). Premier temps seulement : reformule, " +
 		"présente ton plan, puis arrête-toi et attends la validation explicite (repowarden agents delegate " + d.n +
 		" --approve). Ne modifie rien."
-	session, text, code := runOpencode(a, oc, d, []string{"--title", "Ticket #" + d.n + " : " + t.Title, "-f", d.mission}, msg)
-	if code != 0 {
-		a.Error("delegate.agent_failed", strconv.Itoa(code), d.journal)
-		return code
+	extra := []string{"--title", "Ticket #" + d.n + " : " + t.Title, "-f", d.mission}
+	models := parseDelegateModels(a.Cfg.Get("delegateModels", ""))
+	list := pickModels(d.base, models, modelFlag)
+
+	session, text, usedModel := "", "", ""
+	if len(list) == 0 {
+		// Pas de liste configurée : comportement historique, sans --model.
+		var c int
+		session, text, c = runOpencode(a, oc, d, extra, msg, "")
+		if c != 0 {
+			a.Error("delegate.agent_failed", strconv.Itoa(c), d.journal)
+			return c
+		}
+		if session == "" {
+			a.Error("delegate.no_session", d.journal)
+			return 1
+		}
+	} else {
+		for i, m := range list {
+			var c int
+			session, text, c = runOpencode(a, oc, d, extra, msg, m)
+			if c == 0 && session != "" {
+				usedModel = m
+				if modelFlag == "" {
+					saveRotationIndex(d.base, models, m)
+				}
+				break
+			}
+			if i < len(list)-1 {
+				a.Info("delegate.model_skipped", m, strconv.Itoa(c), list[i+1])
+			} else {
+				a.Error("delegate.all_models_failed", d.journal)
+				if c != 0 {
+					return c
+				}
+				return 1
+			}
+		}
 	}
-	if session == "" {
-		a.Error("delegate.no_session", d.journal)
-		return 1
+
+	if usedModel != "" {
+		if err := os.WriteFile(d.model, []byte(usedModel+"\n"), 0o600); err != nil {
+			a.UI.Error(err.Error())
+			return 1
+		}
 	}
 	if err := os.WriteFile(d.session, []byte(session+"\n"), 0o600); err != nil {
 		a.UI.Error(err.Error())
@@ -257,6 +304,9 @@ func delegatePlan(a *app.App, d delegation) int {
 	}
 	_, _ = a.UI.Out.Write([]byte("\n" + text + "\n\n"))
 	a.Ok("delegate.plan_ready", d.plan)
+	if usedModel != "" {
+		a.Info("delegate.model_used", usedModel)
+	}
 	a.Info("delegate.plan_next", d.n)
 	return 0
 }
@@ -276,11 +326,15 @@ func delegateApprove(a *app.App, d delegation) int {
 		a.Error("delegate.no_opencode")
 		return 1
 	}
+	model := ""
+	if b, err := os.ReadFile(d.model); err == nil {
+		model = strings.TrimSpace(string(b))
+	}
 	a.Step("delegate.applying", d.n)
 	report := filepath.Join(d.dir, delegateReport)
 	msg := "Validation explicite de l'utilisateur (repowarden agents delegate " + d.n + " --approve) : oui, vas-y. " +
 		"Applique le plan présenté, lance les vérifications que tu peux lancer, puis écris le compte rendu dans " + report + "."
-	_, _, code := runOpencode(a, oc, d, []string{"--session", strings.TrimSpace(string(data))}, msg)
+	_, _, code := runOpencode(a, oc, d, []string{"--session", strings.TrimSpace(string(data))}, msg, model)
 	if code != 0 {
 		a.Error("delegate.agent_failed", strconv.Itoa(code), d.journal)
 		return code
@@ -347,7 +401,13 @@ func delegateStatus(a *app.App, d delegation) int {
 	if data, err := os.ReadFile(d.code); err == nil {
 		checks = "code " + strings.TrimSpace(string(data))
 	}
-	a.Info("delegate.status", d.n, yesNo(isFile(d.plan)), yesNo(isFile(d.applied)), checks)
+	model := "-"
+	if b, err := os.ReadFile(d.model); err == nil {
+		if v := strings.TrimSpace(string(b)); v != "" {
+			model = v
+		}
+	}
+	a.Info("delegate.status", d.n, model, yesNo(isFile(d.plan)), yesNo(isFile(d.applied)), checks)
 	return 0
 }
 
@@ -459,10 +519,71 @@ func safeCommandPattern(p string) bool {
 	return !genericRunners[strings.ToLower(filepath.Base(fields[0]))]
 }
 
+// parseDelegateModels découpe la liste de modèles (virgules) et ignore les entrées vides, pour lire delegateModels.
+func parseDelegateModels(s string) []string {
+	var out []string
+	for _, m := range strings.Split(s, ",") {
+		if m = strings.TrimSpace(m); m != "" {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// readRotation lit l'index du dernier modèle utilisé ; -1 si absent, corrompu ou hors bornes, pour repartir du début.
+func readRotation(path string, n int) int {
+	data, err := os.ReadFile(path)
+	if err != nil || n <= 0 {
+		return -1
+	}
+	i, err := strconv.Atoi(strings.TrimSpace(string(data)))
+	if err != nil || i < 0 || i >= n {
+		return -1
+	}
+	return i
+}
+
+// writeRotation enregistre l'index du dernier modèle utilisé, partagé entre les délégations du dépôt.
+func writeRotation(path string, i int) error {
+	return os.WriteFile(path, []byte(strconv.Itoa(i)+"\n"), 0o600)
+}
+
+// pickModels donne les modèles à tenter dans l'ordre : modèle imposé hors tourniquet, sinon tourniquet depuis la
+// rotation (une fois par modèle). Liste vide => aucun --model (comportement actuel).
+func pickModels(base string, models []string, forced string) []string {
+	if forced != "" {
+		return []string{forced}
+	}
+	if len(models) == 0 {
+		return nil
+	}
+	last := readRotation(filepath.Join(base, "rotation"), len(models))
+	start := (last + 1) % len(models)
+	out := make([]string, 0, len(models))
+	for k := 0; k < len(models); k++ {
+		out = append(out, models[(start+k)%len(models)])
+	}
+	return out
+}
+
+// saveRotationIndex mémorise l'index du modèle qui a abouti, pour que la délégation suivante prenne le suivant.
+func saveRotationIndex(base string, models []string, used string) {
+	for i, m := range models {
+		if m == used {
+			_ = writeRotation(filepath.Join(base, "rotation"), i)
+			return
+		}
+	}
+}
+
 // runOpencode lance opencode dans le worktree (serveur privé, agent borné, événements JSON), journal complété ;
 // renvoie l'identifiant de session, le texte de l'agent et le code de retour.
-func runOpencode(a *app.App, bin string, d delegation, extra []string, msg string) (string, string, int) {
-	args := append([]string{"run", "--standalone", "--agent", delegateAgent, "--format", "json"}, extra...)
+func runOpencode(a *app.App, bin string, d delegation, extra []string, msg string, model string) (string, string, int) {
+	args := []string{"run", "--standalone", "--agent", delegateAgent, "--format", "json"}
+	if model != "" {
+		args = append(args, "--model", model)
+	}
+	args = append(args, extra...)
 	cmd := exec.Command(bin, append(args, msg)...)
 	cmd.Dir = d.work
 	journal, err := os.OpenFile(d.journal, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
@@ -506,5 +627,8 @@ func runOpencode(a *app.App, bin string, d delegation, extra []string, msg strin
 		}
 	}
 	code := exitCode(cmd.Wait())
+	if model != "" {
+		_, _ = fmt.Fprintf(journal, "model=%s code=%d session=%t\n", model, code, session != "")
+	}
 	return session, strings.Join(texts, "\n\n"), code
 }
