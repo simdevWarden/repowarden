@@ -406,6 +406,18 @@ setup() {
     [ "$status" -ne 0 ]
 }
 
+@test "ci : push sur une branche persistante -> commits deja integres non reverifies (#654)" {
+    git config repowarden.integrationBranch develop
+    git commit -q --no-verify --allow-empty -m "Main (#33)"
+    for b in main develop; do
+        REPOWARDEN_BRANCH="$b" REPOWARDEN_TARGET="" run "$CHECK" commits
+        [ "$status" -eq 0 ] || { echo "push $b : $output"; return 1; }
+    done
+    # push sur une branche de travail : toujours verifie
+    REPOWARDEN_BRANCH=feat/12-x REPOWARDEN_TARGET="" run "$CHECK" commits
+    [ "$status" -ne 0 ]
+}
+
 @test "ci : sans integrationBranch, toute cible acceptee" {
     REPOWARDEN_TARGET=develop run "$CHECK" branch
     [ "$status" -eq 0 ]
