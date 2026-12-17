@@ -11,6 +11,8 @@
 # Miroir interne (Artifactory, Nexus… en proxy des releases GitHub) :
 # REPOWARDEN_DOWNLOAD_MIRROR remplace https://github.com ; l'empreinte ne vient
 # alors jamais du miroir (figée ici, ou fournie en variable, sinon refus).
+# Nouveaux essais sur erreur passagère (5xx de GitHub compris) ; -f garde l'échec sur erreur définitive (#656)
+CURL_RETRY=(--retry 3 --retry-delay 5 --retry-all-errors --connect-timeout 20)
 set -euo pipefail
 # shellcheck source=../hooks/lib/ui.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../hooks/lib/ui.sh"
@@ -63,7 +65,7 @@ if [ "$TOOL" = pmd ]; then
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
     step_t ci.install_tool.2 "$asset"
-    curl -fsSL -o "$tmp/$asset" "$SOURCE/pmd/pmd/releases/download/pmd_releases%2F${version}/${asset}"
+    curl -fsSL "${CURL_RETRY[@]}" -o "$tmp/$asset" "$SOURCE/pmd/pmd/releases/download/pmd_releases%2F${version}/${asset}"
     if [ "$(sha256 "$tmp/$asset")" != "$expected" ]; then
         err_t ci.install_tool.3 "$asset"
         exit 1
@@ -110,7 +112,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 step_t ci.install_tool.2 "$asset"
-curl -fsSL -o "$tmp/$asset" "$base/$asset"
+curl -fsSL "${CURL_RETRY[@]}" -o "$tmp/$asset" "$base/$asset"
 
 case "$TOOL" in
     gitleaks) expected="${GITLEAKS_SHA256:-}" ;;
@@ -124,7 +126,7 @@ fi
 if [ -z "$expected" ]; then
     # Version non figée ici : fichier de sommes de la release officielle
     # (protège d'un fichier abîmé, pas d'une source compromise)
-    curl -fsSL -o "$tmp/checksums.txt" "$base/$checksums"
+    curl -fsSL "${CURL_RETRY[@]}" -o "$tmp/checksums.txt" "$base/$checksums"
     expected="$(grep " ${asset}\$" "$tmp/checksums.txt" | cut -d' ' -f1)"
 fi
 actual="$(sha256 "$tmp/$asset")"

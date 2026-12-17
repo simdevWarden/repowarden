@@ -40,6 +40,24 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: ${{ matrix.lang }} # dépendances et plugins (Spotless…) gardés d'un run à l'autre
+      # Maven Central renvoie souvent 429 aux runners GitHub quand le cache manque (#651) : miroir public de Central
+      # hébergé par Google (même contenu, HTTPS, sommes de contrôle vérifiées par Maven)
+      - name: Miroir Maven Central
+        if: matrix.lang == 'maven'
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/settings.xml <<'XML'
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>Miroir Google de Maven Central</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          XML
       - name: Gradle
         if: matrix.lang == 'gradle'
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
