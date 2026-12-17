@@ -335,6 +335,13 @@ echo_t ci.check.24 "${BASE:-aucune (historique complet)}" "$CHECKS"
 persistent_pr_r "$(detect_branch)" "$(detect_target)"
 # Nature retenue pour les vérifications (check_commits : pas de revérification des commits d'une livraison)
 PR_NATURE="$REPLY"
+# Push (sans PR) sur une branche persistante : ses commits ont déjà été vérifiés dans leur PR ; les revérifier
+# mettrait la branche en rouge à chaque livraison pour un message déjà intégré (#654, suite)
+if [ -z "$PR_NATURE" ] && [ -z "$(detect_target)" ]; then
+    case "$(detect_branch)" in
+        "$(cfg mainBranch main)" | "$(cfg integrationBranch "")") [ -n "$(detect_branch)" ] && PR_NATURE=livraison ;;
+    esac
+fi
 case "$REPLY" in
     inversee)
         # Sans objet (develop → branche de ticket, main → autre que develop) :
