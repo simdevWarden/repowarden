@@ -37,7 +37,10 @@ jobs:
         if: steps.config.outputs.pret == 'true'
       - name: Installer bats
         if: steps.config.outputs.pret == 'true'
-        run: npm install -g bats@1.13.0
+        # bats figé par empreinte (ci/requirements/bats/package-lock.json)
+        run: |
+          npm ci --prefix ci/requirements/bats --ignore-scripts --no-audit --no-fund
+          echo "$(pwd -W 2>/dev/null || pwd)/ci/requirements/bats/node_modules/.bin" >>"$GITHUB_PATH"
       - name: Tests contre ${{ vars.REPOWARDEN_IT_REPO }}
         if: steps.config.outputs.pret == 'true'
         env:

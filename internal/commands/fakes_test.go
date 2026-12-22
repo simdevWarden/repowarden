@@ -159,7 +159,13 @@ func fakeOpencode(args []string) int {
 	}
 	_ = os.WriteFile("change.txt", []byte("fait\n"), 0o644)
 	if i := strings.Index(msg, "compte rendu dans "); i >= 0 {
-		report := strings.TrimSuffix(strings.TrimSpace(msg[i+len("compte rendu dans "):]), ".")
+		// Le chemin s'arrête à la fin de sa phrase : des remarques (--note) peuvent suivre, et sous Windows un nom
+		// qui les contient (« : », espace finale) donne un fichier que le nettoyage du test ne supprime jamais.
+		report := msg[i+len("compte rendu dans "):]
+		if j := strings.Index(report, ". "); j >= 0 {
+			report = report[:j]
+		}
+		report = strings.TrimSuffix(strings.TrimSpace(report), ".")
 		_ = os.WriteFile(report, []byte("# Compte rendu\nchange.txt écrit\n"), 0o644)
 	}
 	fmt.Println(`{"type":"text","sessionID":"ses_test","part":{"type":"text","text":"Plan appliqué."}}`)

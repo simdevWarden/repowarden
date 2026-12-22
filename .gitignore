@@ -1,2 +1,4 @@
 # Binaires Go construits avant la publication npm (go run ./tools/dist)
 /dist/
+# bats des tests CI (npm ci dans ci/requirements/bats)
+/ci/requirements/bats/node_modules/

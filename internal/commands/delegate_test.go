@@ -482,3 +482,52 @@ func TestDelegateBilan(t *testing.T) {
 		t.Errorf("avertissement pour une commande pourtant lancée :\n%s", out)
 	}
 }
+
+// TestDelegateAgentReadCommands : les commandes de lecture inoffensives (cd, pwd, echo, sed -n) sont permises, et
+// sed -n reste refusé avec -i (écriture en place), refus placé après l'autorisation (#641).
+func TestDelegateAgentReadCommands(t *testing.T) {
+	f := newDelegateFixture(t)
+	if code := f.run("12"); code != 0 {
+		t.Fatalf("plan : code %d\n%s%s", code, f.out.String(), f.err.String())
+	}
+	agent := read(filepath.Join(f.repo, ".git", "repowarden", "delegations", ".opencode", "agents", "repowarden-delegate.md"))
+	for _, want := range []string{`resource: "pwd", effect: allow`, `resource: "cd *", effect: allow`,
+		`resource: "echo *", effect: allow`, `resource: "sed -n *", effect: allow`,
+		`resource: "sed -n -i*", effect: deny`, `resource: "sed -n * -i*", effect: deny`} {
+		if !strings.Contains(agent, want) {
+			t.Errorf("modèle d'agent sans %q", want)
+		}
+	}
+	if allow, deny := strings.Index(agent, `resource: "sed -n *", effect: allow`), strings.Index(agent, `resource: "sed -n -i*", effect: deny`); deny < allow {
+		t.Errorf("refus de sed -n -i avant l'autorisation : allow=%d deny=%d", allow, deny)
+	}
+}
+
+// TestDelegateApproveNote : --note transmet les remarques de relecture avec la validation ; seul, sans --approve,
+// il est refusé (#641).
+func TestDelegateApproveNote(t *testing.T) {
+	f := newDelegateFixture(t)
+	if code := f.run("12", "--note", "ne touche pas a x.go"); code != 1 || !strings.Contains(f.err.String(), "--approve") {
+		t.Fatalf("--note sans --approve : code %d %q", code, f.err.String())
+	}
+	if code := f.run("12"); code != 0 {
+		t.Fatalf("plan : code %d\n%s%s", code, f.out.String(), f.err.String())
+	}
+	if code := f.run("12", "--approve", "--note"); code != 1 {
+		t.Fatalf("--note sans texte accepté : code %d", code)
+	}
+	if code := f.run("12", "--approve", "--note", "ne touche pas a x.go, autre PR"); code != 0 {
+		t.Fatalf("approve : code %d\n%s%s", code, f.out.String(), f.err.String())
+	}
+	if log := f.log("opencode"); !strings.Contains(log, "Remarques de relecture du plan") || !strings.Contains(log, "ne touche pas a x.go, autre PR") {
+		t.Errorf("remarques non transmises : %q", log)
+	}
+	// Le compte rendu est écrit à son chemin, sans les remarques : sous Windows, un nom qui les contient bloquait
+	// le nettoyage du test (#673)
+	reports, _ := filepath.Glob(filepath.Join(f.repo, ".git", "repowarden", "delegations", "12", "*"))
+	for _, r := range reports {
+		if strings.Contains(filepath.Base(r), "Remarques") {
+			t.Errorf("remarques dans un nom de fichier : %s", r)
+		}
+	}
+}

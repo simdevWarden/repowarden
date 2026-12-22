@@ -77,6 +77,7 @@ hand and no global approval:
 repowarden ticket <n>                      # ticket branch, if not done yet
 repowarden agents delegate <n>             # the agent reads the ticket and presents its plan: nothing is changed
 repowarden agents delegate <n> --approve   # your approval: it applies the plan, then the checks run
+repowarden agents delegate <n> --approve --note "keep x.go: another PR changes it"   # approval with your remarks
 repowarden agents delegate <n> --status    # state; --clean removes the isolated workspace
 repowarden agents delegate <n> --model provider/model   # force a model for this delegation
 ```
@@ -87,10 +88,20 @@ repowarden agents delegate <n> --model provider/model   # force a model for this
 - **Isolated workspace**: a Git worktree in `.git/repowarden/delegations/<n>/work`, on the ticket branch. Your working
   tree is untouched; the plan, session, log and checks are kept next to it.
 - **Bounded agent**: versioned template `hooks/agents/opencode-delegate.md`. Everything is denied except reading,
-  editing inside the isolated workspace, read-only Git commands, `git rm <path>` / `git rm -r <path>` and the project's
+  editing inside the isolated workspace, read-only Git commands, harmless read commands (`ls`, `cat`, `cd`, `pwd`,
+  `echo`, `sed -n` but not `sed -n -i`, …), `git rm <path>` / `git rm -r <path>` and the project's
   commands (`delegateCommands` in `.repowarden.conf`); `git commit`, `git push`, branch changes, `gh`, `rm -rf` and
   `git rm --cached` always stay denied.
-- **Approval**: without `--approve`, nothing is changed. The checks (`delegateVerify`) are run by repowarden, not by
+- **System sandbox** (`delegateSandbox`, #635): the agent runs isolated, under `sandbox-exec` (macOS) or `bwrap`
+  (Linux). It reads none of the workstation credentials (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.kube`, `~/.docker`,
+  `~/.config/gh`, `~/.netrc`, macOS keychain...) and writes only to its delegation space, the temporary folders and
+  the tool caches (opencode, Go, npm); the repository's Git hooks and config stay read-only. The network is not
+  filtered (the model is remote): a ticket's text can still push the agent to send what it reads in the repository.
+  `auto` (default) isolates when the tool exists and warns otherwise (Windows, `bwrap` missing or user namespaces
+  forbidden); `required` refuses to start the agent without isolation; `off` removes it.
+- **Approval**: without `--approve`, nothing is changed. `--note "<remarks>"` (with `--approve` only) sends your
+  review remarks on the plan with the approval; they take precedence over the plan presented, so a small correction
+  does not mean starting over. The checks (`delegateVerify`) are run by repowarden, not by
   the agent, and their output is kept. After the second step, repowarden shows the summary of `shell` calls in the log
   (succeeded/refused) and warns for every `delegateCommands` pattern never run.
 - **Afterwards**: review (`git -C .git/repowarden/delegations/<n>/work diff`), then `repowarden cc` in the isolated

@@ -35,12 +35,20 @@ case "$1 $2" in
         case "$*" in
             # FAKE_PR_HEAD_APRES : PR ouverte par un autre run après la 1re lecture
             *--head*)
-                if [ -n "${FAKE_PR_HEAD_APRES:-}" ] && [ -e "$F/pr_lue" ]; then printf '%s\n' "$FAKE_PR_HEAD_APRES"
+                # FAKE_PR_CREE_AILLEURS : PR ouverte par quelqu'un d'autre pendant gh pr create (refusée)
+                if [ -e "$F/pr_cree_ailleurs" ]; then printf '%s\n' "$FAKE_PR_CREE_AILLEURS"
+                elif [ -n "${FAKE_PR_HEAD_APRES:-}" ] && [ -e "$F/pr_lue" ]; then printf '%s\n' "$FAKE_PR_HEAD_APRES"
                 else : >"$F/pr_lue"; printf '%s\n' "${FAKE_PR_HEAD:-}"; fi ;;
             *"--state all"*) printf '%s\n' "${FAKE_PRS_ALL:-}" ;;
             *) printf '%s\n' "${FAKE_PRS:-}" ;;
         esac ;;
     "pr create")
+        if [ -n "${FAKE_PR_CREE_AILLEURS:-}" ]; then
+            : >"$F/pr_cree_ailleurs"
+            [ "$FAKE_PR_CREE_AILLEURS" = aucune ] && FAKE_PR_CREE_AILLEURS="" && rm "$F/pr_cree_ailleurs"
+            echo "GraphQL: A pull request already exists for o:feat/12-panier. (createPullRequest)" >&2
+            exit 1
+        fi
         echo "pr-creee $*" >>"$F/events"
         while [ $# -gt 0 ]; do
             [ "$1" = --title ] && printf '%s' "$2" >"$F/pr_title"
@@ -447,6 +455,17 @@ EOF
     [[ "$status" -eq 0 ]] || false
     ! grep -q "pr-creee" "$F/events" || false
     [[ "$output" == *"#9"* ]] || false
+}
+
+@test "tickets : PR ouverte pendant gh pr create -> signalee, run vert ; autre echec de creation -> run en echec (#683)" {
+    N=12 ticket "validé" "statut: backlog" "type: feat"
+    FAKE_PR_CREE_AILLEURS=9 PUSH_BRANCH=feat/12-panier SHA=def PUSHER=dev run "$TICKETS" push
+    [[ "$status" -eq 0 ]] || false
+    [[ "$output" == *"#9"* ]] || false
+    ! grep -q "pr-creee" "$F/events" || false
+    rm -f "$F/pr_cree_ailleurs"
+    FAKE_PR_CREE_AILLEURS=aucune PUSH_BRANCH=feat/12-panier SHA=def PUSHER=dev run "$TICKETS" push
+    [[ "$status" -ne 0 ]] || false
 }
 
 @test "tickets : runs push d'une meme branche serialises, par depot, sans annulation" {
