@@ -92,6 +92,13 @@ repowarden agents delegate <n> --model provider/model   # force a model for this
   `echo`, `sed -n` but not `sed -n -i`, …), `git rm <path>` / `git rm -r <path>` and the project's
   commands (`delegateCommands` in `.repowarden.conf`); `git commit`, `git push`, branch changes, `gh`, `rm -rf` and
   `git rm --cached` always stay denied.
+- **System sandbox** (`delegateSandbox`, #635): the agent runs isolated, under `sandbox-exec` (macOS) or `bwrap`
+  (Linux). It reads none of the workstation credentials (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.kube`, `~/.docker`,
+  `~/.config/gh`, `~/.netrc`, macOS keychain...) and writes only to its delegation space, the temporary folders and
+  the tool caches (opencode, Go, npm); the repository's Git hooks and config stay read-only. The network is not
+  filtered (the model is remote): a ticket's text can still push the agent to send what it reads in the repository.
+  `auto` (default) isolates when the tool exists and warns otherwise (Windows, `bwrap` missing or user namespaces
+  forbidden); `required` refuses to start the agent without isolation; `off` removes it.
 - **Approval**: without `--approve`, nothing is changed. `--note "<remarks>"` (with `--approve` only) sends your
   review remarks on the plan with the approval; they take precedence over the plan presented, so a small correction
   does not mean starting over. The checks (`delegateVerify`) are run by repowarden, not by

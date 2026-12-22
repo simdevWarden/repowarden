@@ -697,7 +697,11 @@ func runOpencode(a *app.App, bin string, d delegation, extra []string, msg strin
 		args = append(args, "--model", model)
 	}
 	args = append(args, extra...)
-	cmd := exec.Command(bin, append(args, msg)...)
+	name, argv, ok := sandboxedAgent(a, d, bin, append(args, msg))
+	if !ok {
+		return "", "", 1
+	}
+	cmd := exec.Command(name, argv...)
 	cmd.Dir = d.work
 	journal, err := os.OpenFile(d.journal, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
@@ -744,4 +748,30 @@ func runOpencode(a *app.App, bin string, d delegation, extra []string, msg strin
 		_, _ = fmt.Fprintf(journal, "model=%s code=%d session=%t\n", model, code, session != "")
 	}
 	return session, strings.Join(texts, "\n\n"), code
+}
+
+// sandboxedAgent : commande de l'agent dans le bac à sable système (delegateSandbox, #635), message affiché à chaque
+// lancement. Faux : réglage inconnu, ou isolation exigée (required) mais indisponible.
+func sandboxedAgent(a *app.App, d delegation, bin string, args []string) (string, []string, bool) {
+	mode := delegateSandboxMode(a.Cfg.Get("delegateSandbox", ""))
+	tool := ""
+	if mode != "off" {
+		tool = sandboxTool(runtime.GOOS, exec.LookPath, probeCommand)
+	}
+	home, _ := os.UserHomeDir()
+	paths := delegationSandboxPaths(home, filepath.Dir(filepath.Dir(d.base)), d)
+	name, argv, err := sandboxCommand(mode, tool, paths, bin, args)
+	switch {
+	case err != nil && err.Error() == "mode":
+		a.Error("delegate.bad_sandbox", mode)
+		return "", nil, false
+	case err != nil:
+		a.Error("delegate.sandbox_required")
+		return "", nil, false
+	case tool != "":
+		a.UI.Dim(a.T("delegate.sandbox_on", tool))
+	case mode != "off":
+		a.UI.Attention(a.T("delegate.sandbox_none"))
+	}
+	return name, argv, true
 }
