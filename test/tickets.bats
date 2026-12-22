@@ -55,6 +55,7 @@ case "$1 $2" in
         case "$*" in
             *--disable-auto*) echo "merge-desarme $3" >>"$F/events" ;;
             *"--auto --squash"*) echo "merge-auto $3" >>"$F/events" ;;
+            *"--auto --merge"*) echo "merge-auto-commit $3" >>"$F/events" ;;
         esac ;;
     "pr comment")
         echo "pr-commentaire $3" >>"$F/events"
@@ -73,6 +74,9 @@ case "$1 $2" in
     "api repos/o/r/git/ref/heads/develop") echo sha0 ;;
     "api repos/o/r/compare/"*)
         case "$*" in
+            # main commits missing from develop, then from the PR head (#664)
+            *"compare/develop...main "*) echo "${FAKE_MAIN_NOT_IN_DEVELOP:-0}" ;;
+            *"...main "*) echo "${FAKE_MAIN_NOT_IN_HEAD:-0}" ;;
             *"commits[0]"*) cat "$F/premier" 2>/dev/null || true ;;
             # messages des commits propres a la PR (base...tete) : ce que lit le
             # controle « ticket »
@@ -850,6 +854,25 @@ EOF
     N=12 ticket "statut: à valider"
     APP_TOKEN=true ACTION=synchronize run "$TICKETS" pr
     ! grep -q "merge-auto" "$F/events"
+}
+
+@test "tickets: PR bringing main back -> auto-merge armed as a merge commit, never squash (#664)" {
+    N=12 ticket "validé" "statut: en cours"
+    printf 'Ticket : #12' >"$F/pr_body"
+    # main has 2 commits missing from develop, all in the PR head
+    FAKE_MAIN_NOT_IN_DEVELOP=2 FAKE_MAIN_NOT_IN_HEAD=0 APP_TOKEN=true ACTION=ready_for_review DRAFT=false run "$TICKETS" pr
+    [ "$status" -eq 0 ]
+    grep -qx "merge-auto-commit 7" "$F/events"
+    ! grep -qx "merge-auto 7" "$F/events"
+    [[ "$output" == *"merge commit"*"réintègre main"* ]] || false
+    # head without main's commits: squash as before
+    : >"$F/events"
+    FAKE_MAIN_NOT_IN_DEVELOP=2 FAKE_MAIN_NOT_IN_HEAD=2 APP_TOKEN=true ACTION=synchronize DRAFT=false run "$TICKETS" pr
+    grep -qx "merge-auto 7" "$F/events"
+    # validated later (issue event): same rule
+    : >"$F/events"
+    FAKE_MAIN_NOT_IN_DEVELOP=1 FAKE_MAIN_NOT_IN_HEAD=0 FAKE_PRS=$'7\tchore/12-realigner\tabc\tdevelop\tfalse' APP_TOKEN=true ISSUE=12 ACTION=labeled LABEL=validé run "$TICKETS" issue
+    grep -qx "merge-auto-commit 7" "$F/events"
 }
 
 @test "tickets : ticket valide plus tard -> merge automatique arme sur sa PR prete" {

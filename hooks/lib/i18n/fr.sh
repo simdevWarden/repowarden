@@ -566,6 +566,7 @@ Anciens noms acceptés : statut, code-mort, carte, proteger, migrer, npm-publica
         tk.no_design) _M="Conception absente sur #%s : l'écrire en commentaire du ticket (« Conception retenue ») avant le code." ;;
         tk.other_ticket) _M="Un commit cite le ticket #%s alors que la PR traite #%s : une PR = un ticket." ;;
         tk.automerge_armed) _M="PR #%s : merge automatique armé (squash), dès que les vérifications sont vertes." ;;
+        tk.automerge_armed_merge) _M="PR #%s : merge automatique armé en merge commit (elle réintègre %s : un squash effacerait le second parent et ferait diverger les branches), dès que les vérifications sont vertes." ;;
         tk.automerge_no_app) _M="PR #%s : merge automatique non armé, pas de GitHub App (repowarden app init) : avec le jeton des Actions, le merge ne déclencherait aucun workflow." ;;
         tk.automerge_failed) _M="PR #%s : merge automatique non armé (dépôt sans merge automatique autorisé : repowarden protect)." ;;
         tk.automerge_rules_stale) _M="PR #%s : merge automatique non armé (règles en ligne périmées : %s). Lancer : repowarden protect --checks \"%s\"." ;;
