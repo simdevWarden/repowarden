@@ -21,6 +21,7 @@ Versioned at the project root, in `git config` format, read **by the hooks and b
     agentsTickets = false               # an AI agent may create a ticket (repowarden ticket new); default false
     agentsConfig = false                # an AI agent may set a tool verification setting; default false
     agentsProtectedPaths =              # paths the guard refuses to AI agents (patterns, see below)
+    delegateSandbox = auto              # delegated agent isolated: auto (default), required or off (see Agents)
     releaseUpdate = npm update -g my-tool     # "Update" command in the release notes
     sensitiveFiles = .env .env.* *.pem  # names reported when neither tracked nor ignored (see Hooks)
     # Organization bot (repowarden bot)

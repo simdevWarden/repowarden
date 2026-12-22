@@ -92,6 +92,13 @@ repowarden agents delegate <n> --model fournisseur/modèle   # impose un modèle
   `cat`, `cd`, `pwd`, `echo`, `sed -n` mais pas `sed -n -i`, …), `git rm <chemin>` / `git rm -r <chemin>` et celles
   du projet (`delegateCommands` dans `.repowarden.conf`) ; `git commit`, `git push`, changement de branche, `gh`,
   `rm -rf` et `git rm --cached` restent toujours refusés.
+- **Bac à sable système** (`delegateSandbox`, #635) : l'agent tourne isolé, sous `sandbox-exec` (macOS) ou `bwrap`
+  (Linux). Il ne lit aucun identifiant du poste (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.kube`, `~/.docker`,
+  `~/.config/gh`, `~/.netrc`, trousseau macOS…) et n'écrit que dans son espace de délégation, les dossiers temporaires
+  et les caches des outils (opencode, Go, npm) ; les hooks et la config Git du dépôt restent en lecture seule. Le réseau
+  n'est pas filtré (le modèle est distant) : le texte d'un ticket peut encore pousser l'agent à envoyer ce qu'il lit
+  dans le dépôt. `auto` (défaut) isole quand l'outil existe et avertit sinon (Windows, `bwrap` absent ou espaces de
+  noms utilisateur interdits) ; `required` refuse de lancer l'agent sans isolation ; `off` la retire.
 - **Validation** : sans `--approve`, rien n'est modifié. `--note "<remarques>"` (seulement avec `--approve`)
   transmet tes remarques de relecture du plan avec la validation ; elles priment sur le plan présenté, sans tout
   refaire pour une correction. Les vérifications (`delegateVerify`) sont lancées par
