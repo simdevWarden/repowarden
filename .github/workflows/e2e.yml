@@ -84,7 +84,7 @@ jobs:
           cache: false
       - name: PHP
         if: matrix.lang == 'php'
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: "8.3"
           tools: composer
@@ -100,7 +100,7 @@ jobs:
           dotnet-version: "8.0.x"
       - name: Dart
         if: matrix.lang == 'dart'
-        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
       - name: Elixir
         if: matrix.lang == 'elixir'
         uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
