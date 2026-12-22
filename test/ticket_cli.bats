@@ -320,6 +320,15 @@ gere() {
     if command -v actionlint >/dev/null; then actionlint "$w"; fi
 }
 
+@test "tickets init : workflow genere -> seuls les synchronize d'une meme PR s'annulent (#663)" {
+    PATH="$F/bin:$PATH" run "$BATS_TEST_DIRNAME/../bin/tickets" init --repo o/r
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    w=.github/workflows/tickets.yml
+    grep -qF "group: tickets-\${{ github.event.action == 'synchronize' && format('sync-{0}', github.event.pull_request.number) || github.run_id }}" "$w"
+    grep -qF "cancel-in-progress: \${{ github.event.action == 'synchronize' }}" "$w"
+    if command -v actionlint >/dev/null; then actionlint "$w"; fi
+}
+
 @test "ticket cli : gh installe mais non connecte -> message repowarden et code 1" {
     FAKE_GH_AUTH_RC=1 PATH="$F/bin:$PATH" run "$TICKET" 12
     [ "$status" -eq 1 ]

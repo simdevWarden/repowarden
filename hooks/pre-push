@@ -56,10 +56,12 @@ if ! skipped commit-msg; then
     while read -r _ local_sha remote_ref remote_sha; do
         [[ "$remote_ref" == refs/heads/* ]] || continue
         [[ "$local_sha" =~ ^0+$ ]] && continue
+        # Commits already on any remote branch are skipped too: after merging
+        # origin/develop into a work branch, develop's commits (e.g. the bot's
+        # delivery commit) are not the developer's to fix (#665)
+        plage=("$local_sha" --not --remotes="$REMOTE")
         if [[ ! "$remote_sha" =~ ^0+$ ]] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
-            plage=("$remote_sha..$local_sha")
-        else
-            plage=("$local_sha" --not --remotes="$REMOTE")
+            plage+=("$remote_sha")
         fi
         # Séparateur 0x1f (non blanc) : un champ vide ne décale pas les suivants
         while IFS=$'\x1f' read -r sha email subject; do

@@ -75,6 +75,9 @@ lancer() { run bash -c "\"$BOTS\" <\"$F/reponses\""; }
     [[ "$output" == *"Aperçu"* && "$output" == *".github/workflows/repowarden.yml : créé"* ]] || false
     grep -q 'branches: \[main\]' .github/workflows/repowarden.yml
     ! grep -q 'fix-pr' .github/workflows/repowarden.yml
+    # run dépassé d'une PR annulé, push jamais interrompu (#663)
+    grep -qF 'group: repowarden-${{ github.event.pull_request.number || github.ref }}' .github/workflows/repowarden.yml
+    grep -qF "cancel-in-progress: \${{ github.event_name == 'pull_request' }}" .github/workflows/repowarden.yml
     grep -q 'release-auto.yml@v4' .github/workflows/release.yml
     grep -q 'issues: read' .github/workflows/release.yml
     ! grep -q 'app-client-id' .github/workflows/release.yml

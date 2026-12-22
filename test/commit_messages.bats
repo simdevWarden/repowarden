@@ -166,6 +166,24 @@ commit_sans_hooks() { git -c core.hooksPath=/dev/null commit -q --allow-empty -m
     [ "$status" -eq 0 ]
 }
 
+@test "pre-push: commits brought in by merging develop are not re-checked (#665)" {
+    git switch -q -c develop
+    git push -q --no-verify origin develop
+    git switch -q -c feat/x
+    commit_sans_hooks "fix: correct"
+    git push -q origin feat/x
+    # the bot's delivery commit on develop, already on the remote
+    git switch -q develop
+    commit_sans_hooks "Main (#57)"
+    git push -q --no-verify origin develop
+    git switch -q feat/x
+    git -c core.hooksPath=/dev/null merge -q --no-edit develop
+    commit_sans_hooks "fix: suite"
+    run git push -q origin feat/x
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    [[ "$output" != *"Main (#57)"* ]] || false
+}
+
 @test "pre-push : repowarden.skip commit-msg laisse passer" {
     git switch -q -c feat/x
     commit_sans_hooks "mauvais message"

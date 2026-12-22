@@ -84,6 +84,6 @@ cmd_pr() {
     # Le blocage est porté par le statut « ticket » (exigé par la protection) :
     # le job reste vert, un rouge signale une vraie panne
     if verifier "$PR" "$HEAD_SHA" "$tickets" "$HEAD"; then
-        merge_auto "$PR" "${BASE:-}" "${DRAFT:-false}"
+        merge_auto "$PR" "${BASE:-}" "${DRAFT:-false}" "$HEAD_SHA"
     fi
 }
