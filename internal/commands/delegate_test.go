@@ -522,4 +522,12 @@ func TestDelegateApproveNote(t *testing.T) {
 	if log := f.log("opencode"); !strings.Contains(log, "Remarques de relecture du plan") || !strings.Contains(log, "ne touche pas a x.go, autre PR") {
 		t.Errorf("remarques non transmises : %q", log)
 	}
+	// Le compte rendu est écrit à son chemin, sans les remarques : sous Windows, un nom qui les contient bloquait
+	// le nettoyage du test (#673)
+	reports, _ := filepath.Glob(filepath.Join(f.repo, ".git", "repowarden", "delegations", "12", "*"))
+	for _, r := range reports {
+		if strings.Contains(filepath.Base(r), "Remarques") {
+			t.Errorf("remarques dans un nom de fichier : %s", r)
+		}
+	}
 }
