@@ -319,8 +319,15 @@ cmd_push() {
         notice_t tk.draft_exists "$pr" "$n"
         return 0
     fi
-    url="$(gh pr create --draft --base "$INTEGRATION" --head "$PUSH_BRANCH" --title "$titre" \
-        --body "$corps")"
+    # PR ouverte entre la lecture et la création (par l'auteur juste après son push) : GitHub refuse la seconde ;
+    # elle est relue et signalée, le run reste vert. Sans PR ouverte, l'échec est rendu tel quel.
+    if ! url="$(gh pr create --draft --base "$INTEGRATION" --head "$PUSH_BRANCH" --title "$titre" \
+        --body "$corps")"; then
+        pr="$(pr_ouverte "$PUSH_BRANCH")"
+        [ -n "$pr" ] || return 1
+        notice_t tk.draft_exists "$pr" "$n"
+        return 0
+    fi
     # assignation à part : un refus de GitHub ne doit pas faire échouer le suivi
     assigne_pr_r "$n"
     qui="$REPLY"
