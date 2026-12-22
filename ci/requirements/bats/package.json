@@ -1,0 +1,8 @@
+{
+  "name": "repowarden-ci-bats",
+  "private": true,
+  "description": "bats for the CI tests, pinned by hash in package-lock.json (npm ci)",
+  "dependencies": {
+    "bats": "1.13.0"
+  }
+}
