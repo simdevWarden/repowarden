@@ -275,6 +275,12 @@ YAML
     [ "$FLUX" != develop ] || echo "  pull-requests: write # fix-pr : PR mal visée reciblée"
     cat <<'YAML'
 
+# Un nouveau commit d'une PR annule le run dépassé (minutes Actions) ;
+# un push sur une branche longue n'est jamais interrompu
+concurrency:
+  group: repowarden-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   repowarden:
     runs-on: ubuntu-latest

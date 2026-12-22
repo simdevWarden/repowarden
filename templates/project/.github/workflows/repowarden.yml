@@ -16,6 +16,12 @@ on:
 permissions:
   contents: read
 
+# Un nouveau commit d'une PR annule le run dépassé (minutes Actions) ;
+# un push sur main n'est jamais interrompu
+concurrency:
+  group: repowarden-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   repowarden:
     runs-on: ubuntu-latest
