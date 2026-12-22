@@ -18,6 +18,10 @@ permissions:
   - { action: shell, resource: "git log *", effect: allow }
   - { action: shell, resource: "git show *", effect: allow }
   - { action: shell, resource: "ls *", effect: allow }
+  - { action: shell, resource: "pwd", effect: allow }
+  - { action: shell, resource: "cd *", effect: allow }
+  - { action: shell, resource: "echo *", effect: allow }
+  - { action: shell, resource: "sed -n *", effect: allow }
   - { action: shell, resource: "cat *", effect: allow }
   - { action: shell, resource: "head *", effect: allow }
   - { action: shell, resource: "tail *", effect: allow }
@@ -37,6 +41,8 @@ permissions:
   - { action: shell, resource: "git branch *", effect: deny }
   - { action: shell, resource: "git worktree *", effect: deny }
   - { action: shell, resource: "rm -rf *", effect: deny }
+  - { action: shell, resource: "sed -n -i*", effect: deny }
+  - { action: shell, resource: "sed -n * -i*", effect: deny }
   - { action: shell, resource: "git rm --cached *", effect: deny }
   - { action: shell, resource: "gh *", effect: deny }
   - { action: shell, resource: "repowarden *", effect: deny }
