@@ -75,7 +75,7 @@ func delegate(a *app.App, args []string) int {
 		}
 		return 0
 	}
-	n, mode, force, modelFlag := "", "plan", false, ""
+	n, mode, force, modelFlag, note := "", "plan", false, "", ""
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch arg {
@@ -94,6 +94,13 @@ func delegate(a *app.App, args []string) int {
 			}
 			i++
 			modelFlag = strings.TrimSpace(args[i])
+		case "--note":
+			if i+1 >= len(args) || strings.TrimSpace(args[i+1]) == "" {
+				a.Error("delegate.bad_note")
+				return 1
+			}
+			i++
+			note = strings.TrimSpace(args[i])
 		default:
 			if n != "" || !digits.MatchString(strings.TrimPrefix(arg, "#")) {
 				a.Error("install.unknown_arg", arg)
@@ -104,6 +111,10 @@ func delegate(a *app.App, args []string) int {
 	}
 	if n == "" {
 		a.Error("delegate.bad_number")
+		return 1
+	}
+	if note != "" && mode != "approve" {
+		a.Error("delegate.note_without_approve")
 		return 1
 	}
 	if a.Cfg.Toplevel == "" {
@@ -122,7 +133,7 @@ func delegate(a *app.App, args []string) int {
 	case "clean":
 		return delegateClean(a, d, force)
 	case "approve":
-		return delegateApprove(a, d)
+		return delegateApprove(a, d, note)
 	}
 	return delegatePlan(a, d, modelFlag)
 }
@@ -311,7 +322,7 @@ func delegatePlan(a *app.App, d delegation, modelFlag string) int {
 	return 0
 }
 
-func delegateApprove(a *app.App, d delegation) int {
+func delegateApprove(a *app.App, d delegation, note string) int {
 	data, err := os.ReadFile(d.session)
 	if err != nil || !isFile(d.plan) {
 		a.Error("delegate.no_plan", d.n, d.n)
@@ -334,6 +345,10 @@ func delegateApprove(a *app.App, d delegation) int {
 	report := filepath.Join(d.dir, delegateReport)
 	msg := "Validation explicite de l'utilisateur (repowarden agents delegate " + d.n + " --approve) : oui, vas-y. " +
 		"Applique le plan présenté, lance les vérifications que tu peux lancer, puis écris le compte rendu dans " + report + "."
+	// Remarques de relecture du plan (--note) : elles font partie de la validation et priment sur le plan présenté.
+	if note != "" {
+		msg += " Remarques de relecture du plan, à respecter (elles priment sur le plan présenté) : " + note
+	}
 	_, _, code := runOpencode(a, oc, d, []string{"--session", strings.TrimSpace(string(data))}, msg, model)
 	if code != 0 {
 		a.Error("delegate.agent_failed", strconv.Itoa(code), d.journal)

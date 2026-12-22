@@ -77,6 +77,7 @@ lancer à la main ni approbation globale :
 repowarden ticket <n>                      # branche du ticket, si ce n'est pas fait
 repowarden agents delegate <n>             # l'agent lit le ticket et présente son plan : rien n'est modifié
 repowarden agents delegate <n> --approve   # ta validation : il applique le plan, puis les vérifications tournent
+repowarden agents delegate <n> --approve --note "garde x.go : une autre PR le modifie"   # validation avec tes remarques
 repowarden agents delegate <n> --status    # état ; --clean retire l'espace isolé
 repowarden agents delegate <n> --model fournisseur/modèle   # impose un modèle pour cette délégation
 ```
@@ -87,10 +88,13 @@ repowarden agents delegate <n> --model fournisseur/modèle   # impose un modèle
 - **Espace isolé** : worktree Git dans `.git/repowarden/delegations/<n>/work`, sur la branche du ticket. Ton arbre de
   travail n'est pas touché ; le plan, la session, le journal et les vérifications sont gardés à côté.
 - **Agent borné** : modèle versionné `hooks/agents/opencode-delegate.md`. Tout est refusé sauf la lecture, la
-  modification dans l'espace isolé, les commandes Git en lecture, `git rm <chemin>` / `git rm -r <chemin>` et celles
+  modification dans l'espace isolé, les commandes Git en lecture, les commandes de lecture inoffensives (`ls`,
+  `cat`, `cd`, `pwd`, `echo`, `sed -n` mais pas `sed -n -i`, …), `git rm <chemin>` / `git rm -r <chemin>` et celles
   du projet (`delegateCommands` dans `.repowarden.conf`) ; `git commit`, `git push`, changement de branche, `gh`,
   `rm -rf` et `git rm --cached` restent toujours refusés.
-- **Validation** : sans `--approve`, rien n'est modifié. Les vérifications (`delegateVerify`) sont lancées par
+- **Validation** : sans `--approve`, rien n'est modifié. `--note "<remarques>"` (seulement avec `--approve`)
+  transmet tes remarques de relecture du plan avec la validation ; elles priment sur le plan présenté, sans tout
+  refaire pour une correction. Les vérifications (`delegateVerify`) sont lancées par
   repowarden, pas par l'agent, et leur sortie est gardée. Après le second temps, repowarden affiche le bilan des appels
   `shell` du journal (réussis/refusés) et avertit pour chaque `delegateCommands` jamais lancée.
 - **Après** : relis (`git -C .git/repowarden/delegations/<n>/work diff`), puis `repowarden cc` dans l'espace isolé,
