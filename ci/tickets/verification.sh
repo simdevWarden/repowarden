@@ -65,13 +65,29 @@ verifier() {
     [ "$etat" = success ]
 }
 
-# Merge automatique (squash) de la PR de travail $1, cible $2, brouillon $3 :
+# Main reintegration: true when head $1 holds commits of the main branch that
+# the integration branch lacks (realignment PR, main merged into a work
+# branch). A squash would drop the second parent and leave main and develop
+# diverged (#664). Unreadable comparison: false (historical behaviour, squash).
+reintegre_main() {
+    local main absents_integration absents_tete
+    [ -n "${1:-}" ] || return 1
+    cfg_r mainBranch "${MAIN:-main}"
+    main="$REPLY"
+    absents_integration="$(gh api "repos/$GH_REPO/compare/${INTEGRATION:-develop}...$main" --jq .ahead_by 2>/dev/null)" || return 1
+    absents_tete="$(gh api "repos/$GH_REPO/compare/$1...$main" --jq .ahead_by 2>/dev/null)" || return 1
+    [[ "$absents_integration" =~ ^[0-9]+$ && "$absents_tete" =~ ^[0-9]+$ ]] || return 1
+    [ "$absents_tete" -lt "$absents_integration" ]
+}
+
+# Merge automatique (squash) de la PR de travail $1, cible $2, brouillon $3,
+# head $4 (merge commit when it brings main back, see reintegre_main):
 # armé quand elle est prête, vise la branche d'intégration et que son ticket
 # est validé (appelé après une vérification réussie) ; désarmé en brouillon.
 # Seulement avec le jeton de l'App : un merge fait avec le jeton des Actions ne
 # déclencherait aucun workflow (préversion, livraison, tickets).
 merge_auto() {
-    local pr="$1" base="$2" brouillon="$3"
+    local pr="$1" base="$2" brouillon="$3" tete="${4:-}"
     local expected online online_ok missing _rest _one
     [ "${AUTO_MERGE:-true}" = true ] && [ "$base" = "${INTEGRATION:-develop}" ] || return 0
     if [ "$brouillon" = true ]; then
@@ -125,7 +141,14 @@ merge_auto() {
             notice_t tk.automerge_rules_unread "$pr"
         fi
     fi
-    if gh pr merge "$pr" --auto --squash >/dev/null 2>&1; then
+    if reintegre_main "$tete"; then
+        if gh pr merge "$pr" --auto --merge >/dev/null 2>&1; then
+            cfg_r mainBranch "${MAIN:-main}"
+            notice_t tk.automerge_armed_merge "$pr" "$REPLY"
+        else
+            notice_t tk.automerge_failed "$pr"
+        fi
+    elif gh pr merge "$pr" --auto --squash >/dev/null 2>&1; then
         notice_t tk.automerge_armed "$pr"
     else
         notice_t tk.automerge_failed "$pr"

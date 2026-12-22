@@ -32,7 +32,7 @@ accepter() {
         pr_tickets_r "$body" "$head"
         [[ " $REPLY " == *" $n "* ]] || continue
         if verifier "$pr" "$sha" "$REPLY" "$head"; then
-            merge_auto "$pr" "$base" "$brouillon"
+            merge_auto "$pr" "$base" "$brouillon" "$sha"
         fi
     done < <(gh pr list --state open --json number,headRefName,headRefOid,baseRefName,isDraft \
         -q '.[] | [.number, .headRefName, .headRefOid, .baseRefName, .isDraft] | @tsv')

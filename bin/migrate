@@ -150,7 +150,7 @@ for wf in .github/workflows/*.yml .github/workflows/*.yaml; do
     awk '
         /^on:/ {
             print "on:"
-            print "  pull_request_target:"
+            print "  pull_request:" # not pull_request_target: blocked by default in public repos since 2026-12-02 (#645)
             print "    types: [opened, reopened, edited, synchronize, ready_for_review, converted_to_draft, closed]"
             print "  pull_request_review:"
             print "    types: [submitted]"

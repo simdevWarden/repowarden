@@ -111,7 +111,9 @@ ecrire .github/workflows/tickets.yml <<'YAML'
 name: tickets
 
 on:
-  pull_request_target:
+  # pull_request, not pull_request_target: GitHub blocks pull_request_target by
+  # default in public repositories since 2026-12-02 (startup_failure, #645)
+  pull_request:
     types: [opened, reopened, edited, synchronize, ready_for_review, converted_to_draft, closed]
   pull_request_review:
     types: [submitted]
@@ -119,6 +121,12 @@ on:
     types: [opened, labeled, assigned, closed]
   push:
     branches-ignore: [main, master, develop]
+
+# Un nouveau commit d'une PR annule la réévaluation dépassée (minutes Actions) ;
+# les autres événements (ouverture, labels, fermeture…) ne sont jamais annulés
+concurrency:
+  group: tickets-${{ github.event.action == 'synchronize' && format('sync-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event.action == 'synchronize' }}
 
 permissions: {}
 

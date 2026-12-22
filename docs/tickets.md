@@ -80,7 +80,9 @@ Dans `.github/workflows/release.yml`, les tickets passent en préprod à chaque 
 
 Un `tickets.yml` existant n'est jamais écrasé : pour la branche créée à la validation et la PR en brouillon, y ajouter les événements `pull_request_review`, `issues` (`assigned`, `closed`), `push`, et la permission `contents: write` (voir le modèle écrit par `repowarden tickets init`).
 
-Aucune clé ni jeton : tout passe par le jeton des Actions. Le workflow utilise `pull_request_target` sans jamais récupérer le code de la PR : les PR venant de forks sont traitées en sécurité.
+Aucune clé ni jeton : tout passe par le jeton des Actions. Le workflow réagit à `pull_request` et ne récupère jamais le code de la PR (API seule).
+
+Pourquoi pas `pull_request_target` : depuis le 2 décembre 2026, GitHub bloque cet événement par défaut dans les dépôts publics ; chaque exécution finit en `startup_failure`, sans journal. Contrepartie de `pull_request` : une PR venant d'un fork n'a ni secrets ni droits d'écriture, le suivi ne la traite pas. Pour suivre les PR de forks, un administrateur autorise `pull_request_target` par une politique d'événements Actions (dépôt ou organisation), puis remplace `pull_request` par `pull_request_target` dans `tickets.yml`.
 
 Livraison ouverte par le workflow de release (`release-auto`) : avec `delivery-workflow: true`, une PR `develop` → `main` ouverte à la main est fermée, avec la marche à suivre ; elle n'aurait jamais d'approbation de déploiement. Défaut `false` : une livraison par PR manuelle reste possible.
 
