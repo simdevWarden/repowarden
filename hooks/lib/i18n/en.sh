@@ -564,6 +564,7 @@ Anciens noms acceptés : statut, code-mort, carte, proteger, migrer, npm-publica
         tk.bad_branch) _M="Branch \"%s\": it must carry the ticket number (type/%s-topic); repowarden ticket <n> creates it." ;;
         tk.no_design) _M="Design missing on #%s: write it as a ticket comment (\"Conception retenue\") before the code." ;;
         tk.other_ticket) _M="A commit references ticket #%s while the PR handles #%s: one PR = one ticket." ;;
+        tk.automerge_armed_merge) _M="PR #%s: auto-merge armed as a merge commit (it brings back %s: a squash would drop the second parent and make the branches diverge), as soon as the checks are green." ;;
         tk.automerge_armed) _M="PR #%s: auto-merge armed (squash), as soon as the checks are green." ;;
         tk.automerge_no_app) _M="PR #%s: auto-merge not armed, no GitHub App (repowarden app init): with the Actions token, the merge would trigger no workflow." ;;
         tk.automerge_failed) _M="PR #%s: auto-merge not armed (auto-merge not allowed on the repository: repowarden protect)." ;;
