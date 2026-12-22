@@ -78,7 +78,9 @@ In `.github/workflows/release.yml`, tickets move to pre-production on each pre-r
 
 An existing `tickets.yml` is never overwritten: for the branch created on validation and the draft PR, add the `pull_request_review`, `issues` (`assigned`, `closed`) and `push` events to it, and the `contents: write` permission (see the template written by `repowarden tickets init`).
 
-No key or token: everything goes through the Actions token. The workflow uses `pull_request_target` without ever fetching the PR's code: PRs from forks are handled safely.
+No key or token: everything goes through the Actions token. The workflow reacts to `pull_request` and never fetches the PR's code (API only).
+
+Why not `pull_request_target`: since December 2, 2026, GitHub blocks this event by default in public repositories; every run ends in `startup_failure`, with no log. The trade-off of `pull_request`: a PR from a fork gets neither secrets nor write access, so tracking skips it. To track fork PRs, an admin allows `pull_request_target` through an Actions event policy (repository or organization), then replaces `pull_request` with `pull_request_target` in `tickets.yml`.
 
 Delivery opened by the release workflow (`release-auto`): with `delivery-workflow: true`, a `develop` → `main` PR opened by hand is closed, with the steps to follow; it would never get a deployment approval. Default `false`: delivering through a manual PR remains possible.
 

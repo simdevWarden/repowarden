@@ -270,6 +270,8 @@ YML
     [ "$status" -eq 0 ]
     [[ "$output" == *"événements du suivi des tickets complétés"* ]] || false
     grep -qE '^  push:$' .github/workflows/tickets.yml
+    grep -qx '  pull_request:' .github/workflows/tickets.yml
+    ! grep -q '^  pull_request_target:' .github/workflows/tickets.yml
     grep -q 'integration-branch: develop' .github/workflows/tickets.yml
     [ "$(grep -c '^on:' .github/workflows/tickets.yml)" -eq 1 ]
     if command -v actionlint >/dev/null; then actionlint .github/workflows/tickets.yml; fi

@@ -311,6 +311,15 @@ gere() {
     grep -q "uses: o/repowarden/.github/workflows/tickets.yml@v4" .github/workflows/tickets.yml
 }
 
+@test "tickets init: generated workflow listens to pull_request, not pull_request_target (#645)" {
+    PATH="$F/bin:$PATH" run "$BATS_TEST_DIRNAME/../bin/tickets" init --repo o/r
+    [ "$status" -eq 0 ] || { echo "$output"; return 1; }
+    w=.github/workflows/tickets.yml
+    grep -qx "  pull_request:" "$w"
+    ! grep -q "^  pull_request_target:" "$w"
+    if command -v actionlint >/dev/null; then actionlint "$w"; fi
+}
+
 @test "ticket cli : gh installe mais non connecte -> message repowarden et code 1" {
     FAKE_GH_AUTH_RC=1 PATH="$F/bin:$PATH" run "$TICKET" 12
     [ "$status" -eq 1 ]
