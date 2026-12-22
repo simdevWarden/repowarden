@@ -111,7 +111,9 @@ ecrire .github/workflows/tickets.yml <<'YAML'
 name: tickets
 
 on:
-  pull_request_target:
+  # pull_request, not pull_request_target: GitHub blocks pull_request_target by
+  # default in public repositories since 2026-12-02 (startup_failure, #645)
+  pull_request:
     types: [opened, reopened, edited, synchronize, ready_for_review, converted_to_draft, closed]
   pull_request_review:
     types: [submitted]

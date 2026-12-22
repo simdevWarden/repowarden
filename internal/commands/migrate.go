@@ -282,7 +282,7 @@ func migrationPROpen(a *app.App, f forge.Forge, branch string) bool {
 // on: jusqu'à la ligne suivante qui commence par autre chose qu'une espace ou un #.
 func ticketsOnBlock(s string) string {
 	block := []string{"on:",
-		"  pull_request_target:",
+		"  pull_request:", // not pull_request_target: blocked by default in public repos since 2026-12-02 (#645)
 		"    types: [opened, reopened, edited, synchronize, ready_for_review, converted_to_draft, closed]",
 		"  pull_request_review:",
 		"    types: [submitted]",

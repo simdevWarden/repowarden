@@ -1,7 +1,7 @@
 # Suivi des tickets, réutilisable par tout projet (sans clé ni jeton) :
 #
 #   on:
-#     pull_request_target:
+#     pull_request:
 #       types: [opened, reopened, edited, synchronize, ready_for_review, converted_to_draft, closed]
 #     pull_request_review:
 #       types: [submitted]
@@ -33,8 +33,11 @@
 # sinon le ticket est créé « à valider » et la vérification « ticket » échoue
 # jusqu'à ce qu'un mainteneur pose l'étiquette « validé ». Statuts suivis :
 # à valider → backlog → en cours → en relecture → préprod → done.
-# pull_request_target : aucun code de la PR n'est récupéré ni exécuté (API seule),
-# les PR venant de forks peuvent donc être traitées en sécurité.
+# Callers use pull_request: GitHub blocks pull_request_target by default in
+# public repositories since 2026-12-02 (startup_failure, #645). No PR code is
+# fetched or run (API only). Fork PRs get neither secrets nor write access with
+# pull_request: to track them, an admin allows pull_request_target through an
+# Actions event policy and the caller switches back to it.
 name: tickets
 
 on:
