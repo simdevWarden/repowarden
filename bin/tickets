@@ -120,6 +120,12 @@ on:
   push:
     branches-ignore: [main, master, develop]
 
+# Un nouveau commit d'une PR annule la réévaluation dépassée (minutes Actions) ;
+# les autres événements (ouverture, labels, fermeture…) ne sont jamais annulés
+concurrency:
+  group: tickets-${{ github.event.action == 'synchronize' && format('sync-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event.action == 'synchronize' }}
+
 permissions: {}
 
 jobs:
