@@ -18,7 +18,9 @@ runs:
       env:
         REPOWARDEN_BIN: ${{ runner.temp }}/bin
       run: |
-        npm install -g bats@1.13.0
+        # bats figé par empreinte (ci/requirements/bats/package-lock.json)
+        npm ci --prefix ci/requirements/bats --ignore-scripts --no-audit --no-fund
+        echo "$(pwd -W 2>/dev/null || pwd)/ci/requirements/bats/node_modules/.bin" >>"$GITHUB_PATH"
         pip install --require-hashes -r ci/requirements/tests.txt
         ci/install-tool.sh gitleaks
         echo "$REPOWARDEN_BIN" >>"$GITHUB_PATH"

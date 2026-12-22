@@ -24,3 +24,12 @@ updates:
     groups:
       python:
         patterns: ["*"]
+
+  # bats des tests, figé par empreinte (package-lock.json, npm ci)
+  - package-ecosystem: npm
+    directory: /ci/requirements/bats
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
