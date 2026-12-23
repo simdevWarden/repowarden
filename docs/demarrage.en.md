@@ -29,7 +29,8 @@ Three paths, depending on your use case. The fastest way to try it: **On my mach
     | Every command | `repowarden --help` |
     | Check | `git config --global core.hooksPath` → `…/repowarden/hooks` |
     | Update | `npm update -g repowarden` (the hooks follow) |
-    | Try the next version | `npm install -g repowarden@next` (back: `@latest`) |
+    | Try the next version | `npm install -g <.tgz URL>` of the latest prerelease in the [releases](https://github.com/simdevWarden/repowarden/releases) (back: `@latest`) |
+    | Without the npm registry | `npm install -g https://github.com/simdevWarden/repowarden/releases/download/vX.Y.Z/repowarden-X.Y.Z.tgz`: the package is attached to each release, signed (`.sigstore.json`) |
     | Change language | `repowarden install --global --lang fr` |
     | A single repository | `cd my-project && repowarden install` |
     | GitHub repository bots (CI, releases, tickets, protection…) | `repowarden bots` (offered by `repowarden install` in a GitHub repository; `--sans-bots` to stop seeing it) |
