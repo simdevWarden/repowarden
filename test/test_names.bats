@@ -94,14 +94,23 @@ job_release() {
     grep -q '^    needs: \[release, sign\]$' <<<"$(job_release provenance)"
 }
 
-@test "release : npm-next publie la preversion sans attendre l'approbation" {
-    n="$(job_release npm-next)"
-    [ -n "$n" ] || { echo "job npm-next absent de release.yml"; return 1; }
+@test "release : package-next joint le paquet a la preversion sans attendre l'approbation" {
+    n="$(job_release package-next)"
+    [ -n "$n" ] || { echo "job package-next absent de release.yml"; return 1; }
     grep -q '^    needs: preversion$' <<<"$n"
     grep -q "needs.preversion.outputs.prerelease_created == 'true'" <<<"$n"
     grep -q 'needs.preversion.outputs.prerelease_tag' <<<"$n"
     # Surtout pas needs release : qui attend la livraison approuvée (#510)
-    [ -z "$(grep -n 'needs\.release\.' <<<"$n")" ] || { echo "npm-next depend encore de release :"; echo "$n"; return 1; }
+    [ -z "$(grep -n 'needs\.release\.' <<<"$n")" ] || { echo "package-next depend encore de release :"; echo "$n"; return 1; }
+    # Les preversions ne vont plus sur npm (#693) : seulement la release GitHub
+    [ -z "$(job_release npm-next)" ] || { echo "job npm-next encore present"; return 1; }
+}
+
+@test "release : package joint le paquet a chaque release stable (#693)" {
+    p="$(job_release package)"
+    grep -q '^    needs: release$' <<<"$p"
+    grep -q 'needs.release.outputs.tag_name' <<<"$p"
+    grep -q 'uses: ./.github/workflows/package.yml' <<<"$p"
 }
 
 @test "release : tickets en preprod sur la preversion, done sur la release" {

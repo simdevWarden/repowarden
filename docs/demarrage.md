@@ -29,7 +29,8 @@ Trois parcours, selon l'usage. Le plus rapide pour essayer : **Sur mon poste**.
     | Toutes les commandes | `repowarden --help` |
     | Vérifier | `git config --global core.hooksPath` → `…/repowarden/hooks` |
     | Mettre à jour | `npm update -g repowarden` (les hooks suivent) |
-    | Tester la prochaine version | `npm install -g repowarden@next` (retour : `@latest`) |
+    | Tester la prochaine version | `npm install -g <URL du .tgz>` de la dernière préversion des [releases](https://github.com/simdevWarden/repowarden/releases) (retour : `@latest`) |
+    | Sans le registre npm | `npm install -g https://github.com/simdevWarden/repowarden/releases/download/vX.Y.Z/repowarden-X.Y.Z.tgz` : le paquet est joint à chaque release, signé (`.sigstore.json`) |
     | Changer de langue | `repowarden install --global --lang en` |
     | Un seul dépôt | `cd mon-projet && repowarden install` |
     | Bots du dépôt GitHub (CI, releases, tickets, protection…) | `repowarden bots` (proposé par `repowarden install` dans un dépôt GitHub ; `--sans-bots` pour ne plus le voir) |

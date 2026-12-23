@@ -1,0 +1,54 @@
+# Paquet npm de repowarden joint à la release GitHub (#693) : il s'installe sans
+# le registre npm, par l'URL de la release (npm install -g <URL du .tgz>), même
+# quand npm est indisponible. Construit comme la publication npm (binaires Go de
+# tools/dist, version du tag), signé avec cosign (fichier .sigstore.json joint).
+# Appelé par release.yml pour chaque release et chaque préversion.
+name: package
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag de la release (vX.Y.Z ou préversion vX.Y.Z-next.N)
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # joindre le paquet à la release
+      id-token: write # signature cosign sans clé (OIDC)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # publication : rien de réutilisé d'un autre run
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Paquet, signature, release
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          go run ./tools/dist
+          version="${TAG#v}"
+          npm pkg set "version=$version"
+          npm pack --silent >/dev/null
+          pkg="repowarden-$version.tgz"
+          [ -s "$pkg" ] || { echo "::error::paquet absent : $pkg"; exit 1; }
+          cosign sign-blob --yes --bundle "$pkg.sigstore.json" "$pkg"
+          gh release upload "$TAG" "$pkg" "$pkg.sigstore.json" --clobber
+          {
+            echo "### 📦 $pkg"
+            echo "npm install -g https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$pkg"
+          } >>"$GITHUB_STEP_SUMMARY"
