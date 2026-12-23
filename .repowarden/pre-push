@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Local checks of repowarden (#697), run by repowarden's own pre-push hook before its generic checks (which only run
+# go test here: package.json is skipped). They run the bats suite, the main test job of the CI, against the Go binary
+# built from the pushed commit, so a push never reaches a pull request with failing tests.
+# The pushed commit is checked in a temporary worktree; the push is refused on the first failure.
+# Bypass only knowingly: git push --no-verify.
+set -euo pipefail
+
+# Deletion-only pushes change no code; otherwise the last pushed commit is checked
+target=""
+while read -r _ local_sha _ _; do
+    [[ -z "${local_sha:-}" || "$local_sha" =~ ^0+$ ]] || target="$local_sha"
+done
+[ -n "$target" ] || exit 0
+
+top="$(git rev-parse --show-toplevel)"
+tmp="$(mktemp -d)"
+work="$tmp/work"
+git -c core.hooksPath=/dev/null worktree add --quiet --detach "$work" "$target"
+trap 'cd "$top"; git worktree remove --force "$work" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
+cd "$work"
+
+step() { printf '\n▶ repowarden checks: %s\n' "$1"; }
+fail() { printf '✖ repowarden checks: %s (push refused; git push --no-verify to bypass)\n' "$1" >&2; exit 1; }
+for tool in go bats jq node python3 ruff gitleaks; do
+    command -v "$tool" >/dev/null || fail "$tool not found"
+done
+
+step "go vet"
+go vet ./... || fail "go vet"
+
+# Inside the worktree, as in the CI: the binary finds the repowarden files (hooks, lib) around it
+step "Go binary"
+bin="$work/dist/repowarden"
+go build -o "$bin" ./cmd/repowarden || fail "go build"
+
+# Parallel when GNU parallel is installed (brew install parallel): same tests, shorter wait
+jobs=()
+if command -v parallel >/dev/null; then
+    jobs=(--jobs "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)")
+fi
+# Same commands as the tests job of ci.yml; an infinite loop fails instead of blocking the push
+export BATS_TEST_TIMEOUT=300
+step "bats test/ (the CI test suite, against the Go binary)"
+REPOWARDEN_TEST_BIN="$bin" bats "${jobs[@]}" --print-output-on-failure test/ || fail "bats test/"
+
+step "bats of the bash scripts still used by the workflows (bin/bot, bin/migrate)"
+REPOWARDEN_TEST_BIN="" bats --print-output-on-failure test/bot.bats test/migrer.bats || fail "bats bot/migrer"
+
+printf '\n✔ repowarden checks: all passed\n'
