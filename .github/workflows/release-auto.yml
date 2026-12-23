@@ -215,7 +215,7 @@ jobs:
       - name: Jeton de l'App
         id: app
         if: inputs.app-client-id != ''
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ inputs.app-client-id }}
           private-key: ${{ secrets.app-key }}
@@ -289,7 +289,7 @@ jobs:
           echo "workflows=$WORKFLOWS" >>"$GITHUB_OUTPUT"
 
       - id: release
-        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           token: ${{ github.token }}
           # Branche du push (main en mode cycle) : sans cela, release-please vise
@@ -325,7 +325,7 @@ jobs:
       # Le merge fait par GITHUB_TOKEN ne relance pas le workflow : on publie ici
       - id: publish
         if: steps.merge.outputs.merged == 'true'
-        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           token: ${{ github.token }}
           target-branch: ${{ github.ref_name }}
@@ -454,7 +454,7 @@ jobs:
       - name: Jeton de l'App
         id: app
         if: inputs.app-client-id != ''
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ inputs.app-client-id }}
           private-key: ${{ secrets.app-key }}
@@ -785,7 +785,7 @@ jobs:
       - name: Jeton de l'App
         id: app
         if: inputs.app-client-id != ''
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ inputs.app-client-id }}
           private-key: ${{ secrets.app-key }}
@@ -844,7 +844,7 @@ jobs:
       - name: Jeton de l'App
         id: app
         if: inputs.app-client-id != ''
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ inputs.app-client-id }}
           private-key: ${{ secrets.app-key }}
