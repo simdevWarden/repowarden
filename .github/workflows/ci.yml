@@ -11,6 +11,9 @@ on:
     types: [opened, synchronize, reopened, edited, ready_for_review]
   # Lancé par le workflow de release sur sa PR (GITHUB_TOKEN ne déclenche que ce type)
   workflow_dispatch:
+  # Nuit : seule exécution de la suite bats sur macOS (#701), lente et instable sur chaque PR
+  schedule:
+    - cron: "17 3 * * *"
 
 permissions:
   contents: read
@@ -64,7 +67,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # macOS la nuit seulement (#701) ; « tests (ubuntu-latest) », exigé par la protection, garde son nom
+        os: ${{ github.event_name == 'schedule' && fromJSON('["ubuntu-latest", "macos-latest"]') || fromJSON('["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
