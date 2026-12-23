@@ -34,7 +34,7 @@ permissions: {}
 
 jobs:
   # Préversion publiée sans aucune demande de livraison (#510) : c'est elle que
-  # npm-next et tickets-preprod attendent, avant toute approbation en production
+  # package-next et tickets-preprod attendent, avant toute approbation en production
   preversion:
     # Sur main, seule la release stable tourne : le job release
     if: github.ref_name == 'develop'
@@ -127,19 +127,28 @@ jobs:
     secrets:
       npm-token: ${{ secrets.NPM_TOKEN }}
 
-  # Préversion de test (develop) sur npm, étiquette « next » :
-  # npm install -g repowarden@next
-  npm-next:
-    needs: preversion
-    if: vars.REPOWARDEN_NPM == 'true' && needs.preversion.outputs.prerelease_created == 'true'
-    uses: ./.github/workflows/npm-publish.yml
+  # Paquet joint à chaque release et préversion GitHub (#693) : installation sans
+  # le registre npm. Les préversions ne vont plus sur npm (seules les versions
+  # stables, job npm) : npm install -g <URL du .tgz de la préversion>.
+  package:
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.release_created == 'true' }}
+    uses: ./.github/workflows/package.yml
     permissions:
-      contents: read
+      contents: write
+      id-token: write
+    with:
+      tag: ${{ needs.release.outputs.tag_name }}
+
+  package-next:
+    needs: preversion
+    if: needs.preversion.outputs.prerelease_created == 'true'
+    uses: ./.github/workflows/package.yml
+    permissions:
+      contents: write
       id-token: write
     with:
       tag: ${{ needs.preversion.outputs.prerelease_tag }}
-      dist-tag: next
-      go-binaries: true
 
   # Tickets en préprod dès la préversion publiée (commentaire), sans attendre
   # l'approbation : done et fermeture restent au job tickets (#510)
