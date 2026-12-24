@@ -4,7 +4,15 @@
 # sans extension .yaml) au push / en CI.
 register kubernetes "kustomization.yaml kustomization.yml Kustomization" '\.ya?ml$'
 
-kubernetes_format() { node_format "$@"; }
+# prettier vient de l'outillage Node : hors d'un projet Node (dépôt Go, Java…), son absence n'est pas une
+# erreur, comme pour un README isolé ; il formate quand même les manifestes s'il est installé.
+kubernetes_format() {
+    if find_up package.json >/dev/null; then
+        node_format "$@"
+    else
+        STANDALONE=1 node_format "$@"
+    fi
+}
 
 kubernetes_test() {
     local rendered rc=0
