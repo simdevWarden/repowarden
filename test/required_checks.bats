@@ -7,12 +7,13 @@ CONF="$BATS_TEST_DIRNAME/../.repowarden.conf"
 CI="$BATS_TEST_DIRNAME/../.github/workflows/ci.yml"
 
 # Check names ci.yml produces: job ids, literal job names, and each templated
-# name expanded over the "os" list of the matrix (name: tests (${{ matrix.os }}))
+# name expanded over the "os" lists of the matrices (name: tests (${{ matrix.os }}))
 job_names() {
     local oslist os tpl
     sed -n 's/^  \([a-z0-9-]*\):$/\1/p' "$CI"
     grep '^    name:' "$CI" | sed 's/^    name: *//' | grep -v '\${{' || true
-    oslist="$(sed -n 's/^ *os: *\[\(.*\)\]/\1/p' "$CI" | tr ',' ' ')"
+    # Literal lists (os: [a, b]) and conditional ones (fromJSON('["a", "b"]')): every runner they name
+    oslist="$(grep '^ *os:' "$CI" | grep -o '[a-z0-9]*-latest' | sort -u | tr '\n' ' ')"
     grep '^    name:.*matrix\.os' "$CI" | sed 's/^    name: *//' | while IFS= read -r tpl; do
         for os in $oslist; do
             printf '%s\n' "$tpl" | sed "s/\${{ matrix.os }}/$os/"
@@ -56,4 +57,10 @@ missing_checks() {
     run missing_checks "$(printf 'repowarden\ntests (nowhere-latest)\n')"
     [ "$status" -eq 0 ]
     [ "$output" = "tests (nowhere-latest)" ]
+}
+
+@test "required checks: runners of a conditional matrix (fromJSON) are produced" {
+    names="$(job_names)"
+    printf '%s\n' "$names" | grep -Fxq "go (ubuntu-latest)"
+    printf '%s\n' "$names" | grep -Fxq "tests (ubuntu-latest)"
 }

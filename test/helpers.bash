@@ -11,6 +11,16 @@ export REPOWARDEN_LANG=fr
 exec </dev/null
 
 setup_repo() {
+    # Poste isolé : aucun test n'écrit dans le vrai HOME (skills, plugins, ~/.claude) ni ne lit sa
+    # configuration ; un HOME de test déjà posé par le fichier (setup) est gardé
+    case "$HOME" in
+    "$BATS_TEST_TMPDIR"/*) ;;
+    *)
+        export HOME="$BATS_TEST_TMPDIR/home"
+        mkdir -p "$HOME"
+        unset CLAUDE_CONFIG_DIR OPENCODE_CONFIG_DIR XDG_CONFIG_HOME
+        ;;
+    esac
     REPO="$BATS_TEST_TMPDIR/repo"
     REMOTE="$BATS_TEST_TMPDIR/remote.git"
     git init -q --bare -b main "$REMOTE" # indépendant de init.defaultBranch
