@@ -216,6 +216,29 @@ setup() {
     [[ "$output" == *"prettier introuvable"* ]] || false
 }
 
+@test "ci: strict mode, kustomize manifests outside a Node project without prettier pass" {
+    mkdir -p config
+    printf 'resources:\n  - role.yaml\n' >config/kustomization.yaml
+    printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: a\n' >config/role.yaml
+    git add -A
+    git commit -q --no-verify -m "feat: manifests"
+    run env PATH="$(dirname "$(command -v git)"):/usr/bin:/bin" REPOWARDEN_STRICT=true "$CHECK" format
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"prettier introuvable"* ]] || false
+}
+
+@test "ci: strict mode, kustomize manifests in a Node project without prettier fail" {
+    printf '{"name":"x"}\n' >package.json
+    mkdir -p config
+    printf 'resources:\n  - role.yaml\n' >config/kustomization.yaml
+    printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: a\n' >config/role.yaml
+    git add -A
+    git commit -q --no-verify -m "feat: manifests"
+    run env PATH="$(dirname "$(command -v git)"):/usr/bin:/bin" REPOWARDEN_STRICT=true "$CHECK" format
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"prettier introuvable"* ]] || false
+}
+
 @test "ci : annotations GitHub" {
     git commit -q --no-verify --allow-empty -m "wip"
     GITHUB_ACTIONS=true run "$CHECK" commits
