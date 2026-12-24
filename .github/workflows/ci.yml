@@ -36,8 +36,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS la nuit seulement (comme la suite bats, #701) : ses runners perdus laissaient develop et main en échec
+        os: ${{ github.event_name == 'schedule' && fromJSON('["ubuntu-latest", "macos-latest", "windows-latest"]') || fromJSON('["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
+    # Durée habituelle : 2 à 5 minutes ; un runner bloqué échoue vite au lieu de tenir la branche en attente
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash
